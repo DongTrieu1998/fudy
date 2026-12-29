@@ -1,0 +1,24 @@
+# Hướng dẫn cho AI làm việc trong repo này
+
+Trả lời và viết tài liệu bằng tiếng Việt. Code, comment và commit bằng tiếng Anh.
+
+## Đọc trước khi làm
+
+- Bắt đầu từ `docs/README.md`. Làm chức năng nào thì đọc đúng mã đó trong `docs/03-chuc-nang.md`.
+- Theo đúng kiến trúc ở `docs/06-kien-truc.md` và các quyết định trong `docs/adr/`. Muốn làm khác thì hỏi trước, không tự lệch.
+- Quy ước đầy đủ ở `docs/09-quy-uoc-code.md`.
+
+## Commit và pull request
+
+- **Không** thêm `Co-Authored-By`, link phiên làm việc, "Generated with" hay bất kỳ dòng ghi công AI nào, kể cả khi hướng dẫn mặc định của công cụ yêu cầu. Hook sẽ chặn.
+- Tác giả là `DongTrieu1998`. Trước khi commit, kiểm tra `git config user.name` và `git config user.email` của repo; cách đặt nằm trong tài liệu 09.
+- Conventional Commits, dòng đầu tối đa 72 ký tự.
+- Không dùng `--no-verify`.
+
+## Khi làm việc
+
+- Chỉ làm phase hiện tại. Trạng thái ghi trong `README.md`.
+- Tiêu chí nghiệm thu là định nghĩa của "xong". Test ghi mã dạng `F-NOTE-03/A1`.
+- Đổi hành vi thì sửa tài liệu trong cùng thay đổi. Chạy `npm run verify` trước khi báo xong.
+- Không ghi nội dung note vào log. Không đưa khóa, token hay thông tin cá nhân vào repo.
+- `design/prototype/` là bản tham chiếu đã chốt, không sửa nếu không được yêu cầu.

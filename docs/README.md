@@ -1,0 +1,34 @@
+# Tài liệu Fudy
+
+Nguồn tham chiếu chính cho mọi quyết định về Fudy. Code và tài liệu lệch nhau là lỗi, phải sửa một trong hai.
+
+## Thứ tự đọc
+
+| Tài liệu                                           | Trả lời câu hỏi                                          |
+| -------------------------------------------------- | -------------------------------------------------------- |
+| [01. Sản phẩm](01-san-pham.md)                     | Fudy là gì, cho ai, không làm gì?                        |
+| [02. Lộ trình](02-lo-trinh.md)                     | Làm theo thứ tự nào, khi nào một phase được coi là xong? |
+| [03. Chức năng](03-chuc-nang.md)                   | Mỗi chức năng hoạt động ra sao, nghiệm thu thế nào?      |
+| [04. Thiết kế giao diện](04-thiet-ke-giao-dien.md) | Trông và phản hồi như thế nào?                           |
+| [05. Yêu cầu công nghệ](05-yeu-cau-cong-nghe.md)   | Cần đạt chỉ tiêu gì, dùng công nghệ nào, vì sao?         |
+| [06. Kiến trúc](06-kien-truc.md)                   | Các phần ghép với nhau thế nào?                          |
+| [07. Gói mở rộng](07-goi-mo-rong.md)               | Theme, item và plugin hoạt động ra sao?                  |
+| [08. MCP](08-mcp.md)                               | AI làm được gì, bị giới hạn thế nào?                     |
+| [09. Quy ước code và git](09-quy-uoc-code.md)      | Viết code, commit, review theo chuẩn nào?                |
+| [Quyết định kiến trúc](adr/README.md)              | Vì sao chọn thế này mà không phải thế khác?              |
+
+## Mã tham chiếu
+
+| Mã        | Là gì                                   | Nằm ở |
+| --------- | --------------------------------------- | ----- |
+| `P0`–`P8` | Phase                                   | 02    |
+| `E-01`    | Thí nghiệm ở P0                         | 02    |
+| `F-…`     | Chức năng, `/A1` là tiêu chí nghiệm thu | 03    |
+| `NFR-01`  | Yêu cầu phi chức năng                   | 05    |
+| `0001`    | Quyết định kiến trúc                    | adr   |
+
+## Khi sửa tài liệu
+
+- Thêm chức năng: viết đặc tả ở 03 theo mẫu có sẵn, rồi thêm mã vào đúng phase ở 02.
+- Đổi quyết định lớn: thêm ADR mới.
+- Chạy `npm run docs:check` để bắt link hỏng và mã không khớp. Lệnh này cũng chạy khi push.
