@@ -1,0 +1,111 @@
+# 04. Thiết kế giao diện
+
+Tài liệu gốc để nhìn là [bản mẫu](../design/prototype/index.html), mở bằng trình duyệt. Tài liệu này ghi lại các giá trị và quy tắc rút ra từ đó.
+
+## Tinh thần
+
+- **Note là nhân vật chính.** Mọi thứ khác lùi lại: ít màu, ít viền, nút chỉ hiện khi cần.
+- **Tả thực nhẹ.** Giống giấy thật ở chất liệu và ánh sáng, nhưng vẫn sạch và dễ đọc. Không bóng loáng, không cứng như nhựa.
+- **Yên tĩnh.** Màu cam chỉ dành cho việc cần chú ý: đến giờ nhắc, quá hạn, xóa.
+
+## Màu giấy
+
+Note mới xoay vòng theo đúng thứ tự này. Màu giấy **không đổi** giữa chế độ sáng và tối: như giấy thật dán trên mặt bàn tối.
+
+| Thứ tự | Tên             | Khóa     | Mã        |
+| ------ | --------------- | -------- | --------- |
+| 1      | Vàng kem        | `cream`  | `#F2E4B7` |
+| 2      | Hồng đào nhạt   | `peach`  | `#F2D5CE` |
+| 3      | Xanh sage       | `sage`   | `#D5E5D5` |
+| 4      | Xanh dương phấn | `powder` | `#D4E2F0` |
+| 5      | Trắng ngà       | `ivory`  | `#EAE7DF` |
+
+**Chữ trên giấy**
+
+| Dùng cho                             | Mã        |
+| ------------------------------------ | --------- |
+| Tiêu đề, nội dung                    | `#222222` |
+| Nhãn, giờ nhắc, nút Gỡ, Lưu trữ, Xóa | `#555555` |
+
+## Màu giao diện
+
+Dùng cho trang quản lý, ô ghi nhanh, menu.
+
+| Vai trò         | Sáng      | Tối       |
+| --------------- | --------- | --------- |
+| Nền bảng        | `#FFFFFF` | `#1D2427` |
+| Nền phụ         | `#F5F6F6` | `#171D20` |
+| Chữ chính       | `#20262A` | `#ECEFF0` |
+| Chữ phụ         | `#5D676C` | `#A5B0B4` |
+| Đường kẻ        | `#E6E9EA` | `#303A3E` |
+| Nhấn (cảnh báo) | `#C4421C` | `#FF9470` |
+
+Màu nhấn trên giấy luôn dùng mã của chế độ sáng, và **chỉ dùng cho viền, icon**: tương phản với giấy là 3,7 đến 4,1:1, chưa đủ cho chữ.
+
+## Chất giấy
+
+Hình tờ giấy vẽ bằng vector theo kích thước thật của note, nên không vỡ khi phóng to. Hàm tham chiếu là `drawPaper` trong bản mẫu.
+
+- **Dáng:** góc vuông sắc, không bo tròn. Mép trên phẳng như đã dán. Góc dưới bên phải cong lên khoảng 9 px, giảm dần với note thấp hơn 130 px.
+- **Ánh sáng:** từ trên bên trái. Chỗ giấy bắt đầu uốn hơi tối, đầu góc cong hứng sáng nhẹ. Không có vệt bóng.
+- **Bóng đổ:** hai lớp. Lớp mảnh sát mép giấy, và lớp mềm sâu dần về phía góc cong. Mép trên gần như không có bóng. Trên nền tối dùng bóng đen và đậm hơn.
+- **Vân giấy:** hạt mịn và sợi ngắn, cả lớp phủ ở mức 3%. Chỉ nhìn gần mới thấy.
+- **Nếp nhăn:** một nếp rất mờ mỗi tờ, vị trí suy ra từ mã note nên ổn định và không tờ nào giống hệt tờ nào.
+
+**Độ nhấc góc**
+
+| Trạng thái   | Hệ số | Chuyển động             |
+| ------------ | ----- | ----------------------- |
+| Nằm yên      | 1,0   | không                   |
+| Rê chuột vào | 1,3   | tiến dần, khoảng 200 ms |
+| Đang kéo     | 2,1   | tiến dần, khoảng 200 ms |
+| Trong thẻ    | 0,6   | như trên, theo tỉ lệ    |
+
+## Chữ
+
+- Font: **Be Vietnam Pro**, đóng gói kèm app để chạy không cần mạng. Dự phòng là font hệ thống.
+- Tiêu đề note 15 px, đậm 600. Nội dung 14,5 px, giãn dòng 1,55. Thông tin phụ 13 px. Không dùng chữ nhỏ hơn 13 px.
+- Câu chữ trong app: ngắn, tiếng Việt thường, nói rõ việc gì sẽ xảy ra. Nút là động từ: "Dán lên màn hình", "Lưu trữ".
+
+## Bố cục
+
+| Thành phần    | Kích thước, vị trí                                                 |
+| ------------- | ------------------------------------------------------------------ |
+| Note          | Rộng mặc định 236 px, nhỏ nhất 180 × 96 px, lề trong 16 px         |
+| Thanh tiêu đề | Cao 42 px, là vùng kéo                                             |
+| Nút trên note | Ba nút (tùy chỉnh, thu gọn, gỡ), hiện khi rê chuột hoặc có con trỏ |
+| Ô ghi nhanh   | Rộng 580 px, cách mép trên 20% chiều cao màn hình                  |
+| Trang quản lý | Thanh bên 208 px, lưới thẻ so le                                   |
+
+Thanh dock trong bản mẫu chỉ để trình diễn. Bản thật dùng khay hệ thống và phím tắt.
+
+## Phím tắt mặc định
+
+| Phím               | Việc                         | Phạm vi       |
+| ------------------ | ---------------------------- | ------------- |
+| `Ctrl+Alt+N`       | Ghi nhanh                    | Toàn hệ thống |
+| `Ctrl+Alt+H`       | Ẩn, hiện tất cả              | Toàn hệ thống |
+| `Ctrl+Alt+M`       | Trang quản lý                | Toàn hệ thống |
+| `Ctrl+B`, `Ctrl+I` | Đậm, nghiêng                 | Trong note    |
+| `Ctrl+Z`           | Hoàn tác                     | Trong note    |
+| `Ctrl+Shift+C`     | Đổi dòng thành checklist     | Trong note    |
+| `Esc`              | Đóng ô nhập, menu, thôi soạn | Đang mở       |
+
+`Ctrl+Alt` trùng với AltGr trên một số bàn phím châu Âu, nên phím mặc định cần được thử lại trước 1.0 và luôn đổi được (F-CAP-04).
+
+## Chuyển động
+
+- Dưới 200 ms, chỉ để giải thích điều vừa xảy ra. Không có hoạt ảnh trang trí chạy liên tục.
+- Đến giờ nhắc: lắc ba nhịp rồi dừng, sau đó chỉ còn viền cam.
+- Hệ điều hành bật giảm chuyển động thì mọi thứ đổi trạng thái ngay.
+
+## Tiếp cận
+
+- Tương phản chữ từ 4,5:1. Ý nghĩa không chỉ dựa vào màu: note đến giờ có cả viền, icon và nút.
+- Mọi nút chỉ có icon phải có tên cho trình đọc màn hình.
+- Vùng bấm ít nhất 30 px bằng chuột, 38 px bằng cảm ứng.
+- Viền chỉ vị trí con trỏ luôn thấy rõ khi dùng bàn phím.
+
+## Theme có thể đổi gì
+
+Theme đổi được màu giấy, chất giấy, màu giao diện, font, âm thanh. Theme **không** đổi được bố cục, phím tắt, câu chữ hay thứ tự nút. Danh sách khóa ở [07. Gói mở rộng](07-goi-mo-rong.md#theme).
