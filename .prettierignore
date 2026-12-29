@@ -1,0 +1,7 @@
+node_modules
+dist
+target
+package-lock.json
+LICENSE
+# Frozen design reference, kept exactly as it was reviewed.
+design/prototype

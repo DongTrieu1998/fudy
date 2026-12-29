@@ -1,0 +1,27 @@
+# Rules and rationale: docs/09-quy-uoc-code.md
+pre-commit:
+  parallel: true
+  jobs:
+    - name: prettier
+      glob: '*.{js,mjs,ts,tsx,css,html,json,md,yml,yaml}'
+      run: npx prettier --write --ignore-unknown {staged_files}
+      stage_fixed: true
+    - name: rustfmt
+      glob: '*.rs'
+      run: rustfmt --edition 2024 {staged_files}
+      stage_fixed: true
+
+commit-msg:
+  jobs:
+    - name: commit message
+      run: node scripts/check-commit.mjs --file {1}
+
+pre-push:
+  parallel: true
+  jobs:
+    - name: format
+      run: npm run --silent format:check
+    - name: docs
+      run: npm run --silent docs:check
+    - name: commits
+      run: node scripts/check-commit.mjs --range origin/main..HEAD

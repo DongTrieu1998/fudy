@@ -1,0 +1,22 @@
+{
+  "name": "fudy",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Sticky notes that live on your desktop",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "prepare": "lefthook install",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "docs:check": "node scripts/check-docs.mjs",
+    "verify": "npm run format:check && npm run docs:check"
+  },
+  "devDependencies": {
+    "lefthook": "^2.3.3",
+    "prettier": "^3.10.3"
+  }
+}
