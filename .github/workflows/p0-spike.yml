@@ -14,19 +14,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, ubuntu-24.04]
+        os: [ubuntu-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq libwebkit2gtk-4.1-dev librsvg2-dev xvfb xauth imagemagick > /dev/null
+          sudo apt-get install -y -qq libwebkit2gtk-4.1-dev librsvg2-dev xvfb xauth imagemagick gdb > /dev/null
       - run: |
           cargo build --locked --release
-          sed -i "s/requestAnimationFrame(() => {/setTimeout(() => {/" ../ui/main.js
-          cat ../ui/main.js
-          CARGO_TARGET_DIR=/tmp/noraf cargo build --locked --release
       - name: Machine
         run: |
           ls -l /dev/dri || true
@@ -44,12 +41,24 @@ jobs:
             echo "$name exit=$?" >> /tmp/out/result.txt
           }
           A=$PWD/target/release/fudy-p0-spike
-          B=/tmp/noraf/release/fudy-p0-spike
+          echo "bus: $DBUS_SESSION_BUS_ADDRESS"
+          dpkg -l | grep -E 'xdg-desktop-portal|dbus' | awk '{print $2,$3}'
+          cat > /tmp/bus.sh <<'SH'
+          #!/bin/sh
+          exec dbus-run-session -- "$APP" "$@"
+          SH
+          chmod +x /tmp/bus.sh
+          export APP=$A
           try baseline $A X=1 &
-          sleep 1; try no-raf $B X=1 &
-          sleep 1; try no-dmabuf $A WEBKIT_DISABLE_DMABUF_RENDERER=1 &
-          sleep 1; try no-compositing $A WEBKIT_DISABLE_COMPOSITING_MODE=1 &
-          sleep 1; try software-gl $A LIBGL_ALWAYS_SOFTWARE=1 &
+          sleep 1; try no-bus $A -u DBUS_SESSION_BUS_ADDRESS XDG_RUNTIME_DIR=/nonexistent &
+          sleep 1; try own-bus /tmp/bus.sh X=1 &
+          sleep 1; try no-portal $A GTK_USE_PORTAL=0 GDK_DEBUG=no-portals &
+          sleep 3
+          pid=$(pgrep -o -x fudy-p0-spike)
+          sudo gdb -p "$pid" -batch -ex 'thread 1' -ex bt > /tmp/out/stack.txt 2>/dev/null
+          grep -E '^#' /tmp/out/stack.txt | cut -c1-200
+          systemctl --user --no-pager list-jobs
+          systemctl --user --no-pager status 'xdg-desktop-portal*' | head -40
           wait
           cat /tmp/out/result.txt
           for f in /tmp/out/*.log; do echo "== $f"; cat "$f"; done
