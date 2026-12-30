@@ -2,7 +2,7 @@
 const foregroundStatus = document.createElement('p');
 // A file name may be long and without a space.
 foregroundStatus.style.overflowWrap = 'anywhere';
-document.querySelector('main').append(foregroundStatus);
+document.querySelector('#system-status').append(foregroundStatus);
 const onFront = new window.__TAURI__.core.Channel();
 const showFront = (text) => {
   foregroundStatus.textContent = `App đang ở trên cùng: ${text}`;

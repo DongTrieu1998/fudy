@@ -210,3 +210,47 @@ jobs:
           path: spikes/p0/src-tauri/foreground/foreground.json
           if-no-files-found: warn
           retention-days: 7
+      # What the owner does by hand: press the button and wait for the four steps.
+      - name: Control panel
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        timeout-minutes: 10
+        run: |
+          Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+          $app = Start-Process target/release/fudy-p0-spike.exe -PassThru
+          $null = $app.Handle
+          function Find-Button($id) {
+            $byId = [Windows.Automation.PropertyCondition]::new(
+              [Windows.Automation.AutomationElement]::AutomationIdProperty, $id)
+            foreach ($try in 1..60) {
+              $app.Refresh()
+              if ($app.MainWindowHandle -ne 0) {
+                $window = [Windows.Automation.AutomationElement]::FromHandle($app.MainWindowHandle)
+                $button = $window.FindFirst([Windows.Automation.TreeScope]::Descendants, $byId)
+                if ($button -and $button.Current.IsEnabled) { return $button }
+              }
+              Start-Sleep 1
+            }
+            throw "no button $id"
+          }
+          $press = [Windows.Automation.InvokePattern]::Pattern
+          (Find-Button 'measure-quick').GetCurrentPattern($press).Invoke()
+          $record = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'Fudy-P0-ket-qua/do-tu-dong.json'
+          $until = (Get-Date).AddMinutes(7)
+          do {
+            Start-Sleep 2
+            $json = if (Test-Path $record) { Get-Content -Raw -Encoding utf8 $record }
+            $done = $json -and ($json | ConvertFrom-Json).finishedAtUtc
+          } until ($done -or $app.HasExited -or (Get-Date) -gt $until)
+          Write-Host $json
+          Get-ChildItem (Split-Path $record) | Format-Table Name, Length
+          if (-not $done) { $app.Kill($true); throw 'the panel did not finish' }
+          # Stop in the middle of a second run must leave nothing behind.
+          (Find-Button 'measure-quick').GetCurrentPattern($press).Invoke()
+          Start-Sleep 15
+          (Find-Button 'measure-stop').GetCurrentPattern($press).Invoke()
+          Start-Sleep 10
+          $left = @(Get-Process fudy* | Where-Object Id -ne $app.Id)
+          Write-Host "left after stop: $($left.Count)"
+          $null = $app.CloseMainWindow()
+          if (-not $app.WaitForExit(20000)) { $app.Kill($true); throw 'the panel did not close' }
+          if ($left -or @(($json | ConvertFrom-Json).steps | Where-Object state -ne "measured").Count) { exit 1 }

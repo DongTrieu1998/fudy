@@ -9,37 +9,105 @@
     <script src="main.js" defer></script>
     <script src="capture-status.js" defer></script>
     <script src="foreground-status.js" defer></script>
+    <script src="measure.js" defer></script>
+    <script src="checklist.js" defer></script>
   </head>
   <body>
     <main>
       <h1>Fudy P0: thử nghiệm</h1>
-      <form>
-        <fieldset>
-          <legend>Cách dựng note</legend>
+      <p>Làm lần lượt: đo tự động, thử tay, rồi gửi lại thư mục kết quả.</p>
+
+      <section aria-labelledby="open-title">
+        <h2 id="open-title">1. Mở note</h2>
+        <form id="open-form">
+          <fieldset>
+            <legend>Cách dựng note</legend>
+            <label
+              ><input type="radio" name="approach" value="windows" checked />A: mỗi note một cửa
+              sổ</label
+            >
+            <label
+              ><input type="radio" name="approach" value="overlay" />B: một lớp phủ mỗi màn
+              hình</label
+            >
+          </fieldset>
           <label
-            ><input type="radio" name="approach" value="windows" checked />A: mỗi note một cửa
-            sổ</label
-          >
-          <label
-            ><input type="radio" name="approach" value="overlay" />B: một lớp phủ mỗi màn
-            hình</label
-          >
-        </fieldset>
-        <label
-          >Số note
-          <select name="count">
-            <option>1</option>
-            <option selected>10</option>
-            <option>30</option>
-          </select>
-        </label>
+            >Số note
+            <select name="count">
+              <option>1</option>
+              <option selected>10</option>
+              <option>30</option>
+            </select>
+          </label>
+          <p>
+            <button type="submit" id="open">Mở note</button>
+            <button type="button" id="close">Đóng note</button>
+          </p>
+        </form>
+        <p>Kéo note bằng tờ giấy. Nhấn Esc để đóng mọi note.</p>
+        <p id="notes-status" role="status"></p>
+        <div id="system-status"></div>
+      </section>
+
+      <section aria-labelledby="measure-title">
+        <h2 id="measure-title">2. Đo tự động</h2>
         <p>
-          <button type="submit">Mở note</button>
-          <button type="button" id="close">Đóng note</button>
+          Trước khi đo: đóng các app khác, tắt Unikey, EVKey trong lúc đo, tắt màn hình chờ và khóa
+          tự động, cắm sạc. Đang đo thì đừng đụng chuột, bàn phím. Đo đầy đủ mất khoảng 7 đến 10
+          phút, đo nhanh khoảng 2 phút.
         </p>
-      </form>
-      <p>Kéo note bằng tờ giấy. Nhấn Esc để đóng mọi note.</p>
-      <p role="status"></p>
+        <p>Bị note che thì bấm Fudy trên thanh tác vụ rồi bấm Dừng. Đừng nhấn Esc.</p>
+        <p>
+          <button type="button" id="measure-full">Đo đầy đủ (7–10 phút)</button>
+          <button type="button" id="measure-quick">Đo nhanh</button>
+          <button type="button" id="measure-stop" disabled>Dừng</button>
+        </p>
+        <p id="measure-status" role="status"></p>
+        <p id="measure-detail"></p>
+        <p id="measure-warning" role="alert"></p>
+        <p id="measure-time"></p>
+        <ol id="measure-steps"></ol>
+      </section>
+
+      <section aria-labelledby="hand-title">
+        <h2 id="hand-title">3. Thử tay</h2>
+        <p>
+          Chọn Đúng hoặc Sai cho từng mục, không thử được thì để Chưa thử. Tự lưu. Đừng ghi thông
+          tin riêng vào ghi chú.
+        </p>
+        <p id="checklist-status" role="status"></p>
+        <fieldset id="typing">
+          <legend>Khu gõ thử (dùng cho các mục GO)</legend>
+          <p>Gõ lại câu này:</p>
+          <p id="sample" lang="vi"></p>
+          <label for="try-textarea">Ô 1</label>
+          <textarea id="try-textarea" rows="3" spellcheck="false" autocomplete="off"></textarea>
+          <p id="try-textarea-result" role="status"></p>
+          <span id="try-editable-label">Ô 2</span>
+          <div
+            id="try-editable"
+            class="editable"
+            contenteditable="plaintext-only"
+            role="textbox"
+            aria-multiline="true"
+            aria-labelledby="try-editable-label"
+            spellcheck="false"
+          ></div>
+          <p id="try-editable-result" role="status"></p>
+          <button type="button" id="try-clear">Xóa để gõ lại</button>
+        </fieldset>
+        <div id="checklist"></div>
+      </section>
+
+      <section aria-labelledby="result-title">
+        <h2 id="result-title">4. Kết quả</h2>
+        <p>Gửi lại cả thư mục này:</p>
+        <p id="folder"></p>
+        <p><button type="button" id="open-folder">Mở thư mục</button></p>
+        <p id="folder-status" role="status"></p>
+      </section>
+
+      <p id="save-error" role="alert"></p>
     </main>
   </body>
 </html>

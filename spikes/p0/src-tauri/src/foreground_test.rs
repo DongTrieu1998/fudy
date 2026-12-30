@@ -114,7 +114,10 @@ fn decoy(data: PathBuf) -> i32 {
             let url = WebviewUrl::App("foreground-decoy.html".into());
             let window = WebviewWindowBuilder::new(app.handle(), "foreground-decoy", url)
                 .title("Fudy P0: app khác")
-                .inner_size(500.0, 300.0)
+                // Small and in a corner, so as not to hide what is behind, such
+                // as the control window and its stop button.
+                .inner_size(320.0, 200.0)
+                .position(0.0, 0.0)
                 .data_directory(data)
                 .build()?;
             let app = app.handle().clone();

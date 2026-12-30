@@ -1,6 +1,6 @@
 const { invoke, Channel } = window.__TAURI__.core;
-const form = document.querySelector('form');
-const status = document.querySelector('[role=status]');
+const form = document.querySelector('#open-form');
+const status = document.querySelector('#notes-status');
 
 // Notes also close by Esc on a note or by Alt+F4, which this page does not see.
 const onClosed = new Channel();
@@ -31,6 +31,7 @@ form.addEventListener('submit', (event) => {
 });
 document.querySelector('#close').addEventListener('click', close);
 window.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape') close();
+  // Esc while composing a letter belongs to the input method.
+  if (event.key === 'Escape' && !event.isComposing) close();
 });
 window.addEventListener('load', reportReady);

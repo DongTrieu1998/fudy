@@ -47,6 +47,13 @@ const QUICK: Plan = Plan {
     idle: Duration::from_secs(3),
 };
 
+/// How many starts of the app are measured, the warm-ups left out.
+pub fn planned_runs(quick: bool) -> usize {
+    let plan = if quick { &QUICK } else { &FULL };
+    // A case for each approach and number of notes.
+    2 * plan.counts.len() * plan.rounds as usize
+}
+
 /// The side of a measured process: says when the notes are painted.
 pub struct Probe {
     enabled: bool,

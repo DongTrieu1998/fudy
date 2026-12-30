@@ -8,13 +8,38 @@ Cần Rust bản ổn định. Riêng Linux cần thêm gói hệ thống (tên 
 
 ```bash
 cd spikes/p0/src-tauri
-cargo run                                           # mở cửa sổ điều khiển
+cargo run                                           # mở cửa sổ điều khiển (xem Bảng điều khiển)
 cargo run --release -- --scene windows --notes 10   # cách A, không có cửa sổ điều khiển
 cargo run --release -- --scene overlay --notes 10   # cách B
 cargo run --release -- --smoke                      # tự thoát khi giao diện đã hiện
 cargo run --release -- --click-test out              # tự thử bấm xuyên
 cargo test
 ```
+
+## Bảng điều khiển
+
+Mở app không tham số (bấm đúp file `.exe`). Cửa sổ có bốn mục, không cần dòng lệnh:
+
+1. **Mở note:** như trước.
+2. **Đo tự động:** chạy lần lượt `--measure`, `--foreground-test`, `--capture-test`, `--click-test`, mỗi lệnh là một tiến trình của chính file đang chạy. "Đo nhanh" thêm `--quick` cho `--measure`. Một bước hỏng thì các bước sau vẫn chạy; câu "Đo xong cả bốn bước" chỉ hiện khi cả bốn đều đo được. "Đo xong" hay "không đo được" lấy từ mã thoát (riêng `capture` và `click-test` thoát 1 cả khi đo đủ mà có lỗi, nên đọc thêm file kết quả); đạt hay không thì xem trong báo cáo. Nút đầy đủ ghi "Đo đầy đủ (7–10 phút)". Bấm đúp thì cú bấm thứ hai bị bỏ. Trước khi đo, app đóng note và nhả `Ctrl+Alt+N`. Cửa sổ điều khiển thu về 600×640 (bỏ phóng to), xong thì trả lại cỡ và chỗ cũ. Ở bước đo hai cách, nó nằm ở góc dưới phải và luôn nằm trên, để bấm Fudy trên thanh tác vụ là tới được nút "Dừng" dù note đang che (đừng nhấn Esc: note đóng thì lần đo đó hỏng); trong ba bước sau nó được thu nhỏ. Trên Windows, app giữ máy và màn hình không ngủ tới khi đo xong (`SetThreadExecutionState`); hệ khác thì không làm gì, phải tự tắt chế độ ngủ. Màn hình chờ và khóa tự động vẫn phải tự tắt, và nên tắt Unikey, EVKey trong lúc đo. Đo đầy đủ khoảng 7 đến 10 phút (ước từ mã), đo nhanh khoảng 2 phút (đo trên Xvfb).
+3. **Thử tay:** 28 mục có mã cố định (`GO`, `GOC`, `CHUOT`, `NHANH`, `APP`), khai báo ở `src-tauri/src/checklist_items.rs`, và hai ô gõ thử tiếng Việt. Chữ gõ thử không rời khỏi trang, chỉ lưu có khớp câu mẫu hay không.
+4. **Kết quả:** thư mục `Fudy-P0-ket-qua` trong Documents (không có thì trong thư mục nhà), và nút mở nó.
+
+Trong thư mục có `report.md`, `report.json`, `foreground.json`, `capture.json`, `click-test.json`, `do-tu-dong.json`, `checklist.md`, `checklist.json`. Đầu mỗi lượt đo, `foreground.json`, `capture.json`, `click-test.json` cũ được đổi tên thành `*-truoc.json` (đè bản trước nữa), nên file không có `-truoc` là của lượt này; đổi tên không được thì bước đó không đo và màn hình nói rõ. Riêng `click-test.json` chưa đo xong (không có `points`) thì không đổi tên đè lên `click-test-truoc.json`, `do-tu-dong.json` ghi lại ở `notes`; nếu lượt này không tới bước 4 thì file dở đó vẫn còn. `report` cũ do `--measure` tự giữ thành `report-truoc`. `do-tu-dong.json` ghi giờ UTC bắt đầu, kết thúc, kiểu đo, đã dừng hay chưa, trạng thái và câu kết quả từng bước; ghi sau mỗi bước, bị tắt ngang thì `finishedAtUtc` là `null`. Checklist tự lưu sau khoảng nửa giây và khi đóng app, mở lại thì nạp lại. File đang bị chương trình khác giữ thì app thử lại, báo lỗi ở đáy cửa sổ và giữ câu trả lời để ghi sau. Lúc mở app mà không đọc được `checklist.json` thì app không ghi đè và nói câu trả lời sẽ không được lưu; hết nguyên nhân thì lần sửa tiếp theo đọc lại file cũ, gộp vào rồi lưu. Ô gõ thử lưu theo chữ đang có trong ô: trống thì không có kết quả, khác câu mẫu (kể cả gõ dở) là "không khớp". File `checklist.json` hỏng được đổi tên thành `checklist-hong-<số>.json`. Checklist kèm hệ điều hành, cỡ và tỉ lệ màn hình, giờ UTC; không kèm tên máy, tên người dùng hay đường dẫn. Ghi chú được lưu nguyên văn.
+
+**Dừng giữa chừng:** "Dừng", đóng cửa sổ hay tắt ngang app đều tắt cả cây tiến trình: app giữ stdin của lệnh đo, lệnh đo giữ stdin của tiến trình con của nó, stdin đóng thì thoát.
+
+**Giới hạn:**
+
+- `report.json` là ngoại lệ: bước đo hai cách không chạy được thì `report` cũ còn nguyên tên; xem `do-tu-dong.json`.
+- Dừng giữa chừng thì thư mục tạm `fudy-p0-foreground-*` hay `fudy-measure-profile-*` có thể bị bỏ lại.
+- Bước độ trễ ô ghi nhanh để lại thư mục `fudy-p0-decoy` (hồ sơ webview của cửa sổ đóng vai app khác) trong thư mục tạm của máy; xóa tay được.
+- Đang thử nhận biết app, hai cửa sổ thử liên tục giành tiêu điểm, có thể phải bấm "Dừng" hơn một lần.
+- Ở bước độ trễ ô ghi nhanh, cửa sổ đóng vai app khác che cửa sổ điều khiển trên màn hình nhỏ (thấy ở 1280×1024) và liên tục giành lại tiêu điểm; muốn dừng thì chờ bước sau hoặc đóng app từ thanh tác vụ.
+- Cách B che cả màn hình; trên Linux không có compositor, lúc đo sẽ không thấy tiến độ.
+- Linux: thư viện phím tắt (global-hotkey 0.8) không gửi ngay lệnh nhả phím, app phải gọi nhả hai lần.
+- Mở hai bản app cùng lúc thì chúng ghi đè checklist của nhau.
+- Chưa thử trên Windows thật.
 
 ## Hai cách dựng note
 

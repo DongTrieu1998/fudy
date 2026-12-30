@@ -6,9 +6,9 @@ use std::time::Instant;
 
 use tauri::{
     AppHandle, Manager, PhysicalPosition, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
-    WindowEvent,
+    WindowEvent, Wry,
 };
-use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
+use tauri_plugin_global_shortcut::{GlobalShortcut, GlobalShortcutExt, ShortcutState};
 
 pub const LABEL: &str = "capture";
 /// The default of F-CAP-01.
@@ -94,6 +94,10 @@ fn try_install(app: &AppHandle) -> Result<(), String> {
     });
     app.plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .map_err(|e| format!("cannot use global shortcuts: {e}"))?;
+    register(app)
+}
+
+fn register(app: &AppHandle) -> Result<(), String> {
     app.global_shortcut()
         .on_shortcut(SHORTCUT, |app, _, event| {
             if event.state == ShortcutState::Pressed {
@@ -104,6 +108,45 @@ fn try_install(app: &AppHandle) -> Result<(), String> {
             }
         })
         .map_err(|e| format!("cannot register {SHORTCUT}, another app may be using it: {e}"))
+}
+
+/// Gives the shortcut up for a while, and puts the box away.
+pub fn release(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window(LABEL) {
+        hide(&window);
+    }
+    // `global_shortcut` panics without the plugin.
+    if app.try_state::<GlobalShortcut<Wry>>().is_none()
+        || !app.global_shortcut().is_registered(SHORTCUT)
+    {
+        return;
+    }
+    if let Err(error) = app.global_shortcut().unregister(SHORTCUT) {
+        crate::log(&format!(
+            "quick capture: cannot release {SHORTCUT}: {error}"
+        ));
+    }
+    // global-hotkey 0.8 on X11 leaves the release in its send buffer, and the
+    // key stays taken. Asking again sends it; the answer does not matter.
+    if cfg!(target_os = "linux") {
+        let _ = app.global_shortcut().unregister(SHORTCUT);
+    }
+}
+
+/// Takes the shortcut again after [`release`].
+pub fn reclaim(app: &AppHandle) {
+    let ready =
+        app.try_state::<GlobalShortcut<Wry>>().is_some() && app.get_webview_window(LABEL).is_some();
+    if !ready || app.global_shortcut().is_registered(SHORTCUT) {
+        return;
+    }
+    let outcome = register(app);
+    if let Err(message) = &outcome {
+        crate::log(&format!("quick capture: {message}"));
+    }
+    if let Ok(mut failure) = app.state::<Capture>().failure.lock() {
+        *failure = outcome.err();
+    }
 }
 
 fn show(app: &AppHandle) -> tauri::Result<()> {

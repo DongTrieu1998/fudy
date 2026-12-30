@@ -8,14 +8,27 @@
 body {
   margin: 0;
   padding: 24px;
+  overflow-wrap: anywhere;
 }
 
 h1 {
   font-size: 20px;
 }
 
+h2 {
+  font-size: 17px;
+  margin-top: 28px;
+  padding-top: 16px;
+  border-top: 1px solid GrayText;
+}
+
+h3 {
+  font-size: 15px;
+}
+
 fieldset {
   margin: 0 0 12px;
+  min-width: 0;
 }
 
 fieldset label {
@@ -24,4 +37,64 @@ fieldset label {
 
 input {
   margin-right: 8px;
+}
+
+button {
+  margin: 0 8px 4px 0;
+}
+
+p:empty,
+ol:empty {
+  display: none;
+}
+
+.item label {
+  display: inline-block;
+  margin-right: 16px;
+}
+
+.item p {
+  margin: 0 0 4px;
+}
+
+.note-input,
+textarea,
+.editable {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin: 4px 0;
+  font: inherit;
+}
+
+.editable {
+  min-height: 4.6em;
+  padding: 2px 6px;
+  border: 1px solid GrayText;
+  background: Field;
+  color: FieldText;
+  white-space: pre-wrap;
+}
+
+#sample,
+#folder {
+  font-weight: 600;
+  user-select: all;
+}
+
+/* In view wherever the page is scrolled to. At the bottom, so that it never
+   covers "Dừng". */
+#save-error {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  margin: 0;
+  padding: 8px;
+  border: 2px solid;
+  background: Canvas;
+  font-weight: 600;
+}
+
+.unmeasured {
+  font-weight: 600;
 }

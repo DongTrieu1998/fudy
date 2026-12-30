@@ -6,14 +6,19 @@ mod capture;
 mod capture_decoy;
 mod capture_stats;
 mod capture_test;
+mod checklist;
+mod checklist_items;
 mod click_test;
 mod click_through;
 mod foreground;
 mod foreground_test;
 mod layout;
 mod measure;
+mod panel;
+mod power;
 mod procs;
 mod report;
+mod results;
 mod scene;
 mod shape;
 
@@ -144,6 +149,10 @@ async fn open_notes(app: AppHandle, approach: String, count: u32) -> Result<bool
     let count = args::check_count(count)?;
     let scene = app.state::<Scene>();
     let request = scene.request();
+    // After taking the request: a measurement that starts now closes these notes.
+    if app.state::<panel::Panel>().is_running() {
+        return Err("Đang đo, chưa mở note được.".to_string());
+    }
     if let Err(message) = open_for_control(&app, approach, count, request) {
         // An old request's error is none of the newer notes' business.
         if !scene.is_latest(request) {
@@ -259,6 +268,7 @@ fn context() -> tauri::Context {
 
 fn main() {
     let argv: Vec<_> = std::env::args_os().skip(1).collect();
+    panel::leave_with_panel(&argv);
     if argv.iter().any(|arg| arg == "--measure") {
         std::process::exit(measure::run(&argv));
     }
@@ -315,6 +325,8 @@ fn main() {
             ui_loaded: Arc::clone(&ui_loaded),
         })
         .manage(Scene::default())
+        .manage(panel::Panel::default())
+        .manage(checklist::Store::default())
         .manage(capture::Capture::default())
         .manage(measure::Probe::from_env())
         .manage(foreground::Shown::default())
@@ -333,7 +345,13 @@ fn main() {
             capture::capture_status,
             click_through::set_note_shapes,
             click_test::click_seen,
-            foreground::watch_foreground
+            foreground::watch_foreground,
+            panel::start_measure,
+            panel::stop_measure,
+            checklist::load_checklist,
+            checklist::save_checklist,
+            results::results_folder,
+            results::open_results
         ])
         .setup(move |app| {
             // Normal use only: a hidden window would keep a --scene run alive.
@@ -356,6 +374,8 @@ fn main() {
         Err(error) => fail(1, &format!("cannot start the app: {error}")),
     };
 
+    let panel = app.state::<panel::Panel>().inner().clone();
+    let handle = app.handle().clone();
     let code = app.run_return(|app, event| {
         if let RunEvent::WindowEvent {
             label,
@@ -373,6 +393,9 @@ fn main() {
             }
         }
     });
+    // Nothing may stay on the screen or unsaved.
+    panel.shutdown();
+    handle.state::<checklist::Store>().flush();
     std::process::exit(args::exit_code(
         smoke,
         ui_loaded.load(Ordering::SeqCst),

@@ -13,7 +13,7 @@ mod x11;
 #[cfg(target_os = "linux")]
 use x11 as backend;
 
-// Unsafe is allowed here and in one other module: the Win32 calls have no safe form.
+// Unsafe is allowed here and in two other modules: the Win32 calls have no safe form.
 #[cfg(windows)]
 #[allow(unsafe_code)]
 mod win32;
