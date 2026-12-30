@@ -1,0 +1,96 @@
+# Builds the throwaway P0 app and checks that its window really opens on all three systems.
+name: P0 spike
+
+on:
+  pull_request:
+    paths:
+      - spikes/p0/**
+      - '!spikes/p0/**/*.md'
+      - .github/workflows/p0-spike.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: p0-spike-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: spikes/p0/src-tauri
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: System packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev xvfb xauth
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+          key: p0-${{ runner.os }}-${{ hashFiles('spikes/p0/src-tauri/Cargo.lock') }}
+          restore-keys: p0-${{ runner.os }}-
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
+      - run: cargo build --locked --release
+      - name: Window opens
+        timeout-minutes: 2
+        run: xvfb-run -a target/release/fudy-p0-spike --smoke
+
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+          key: p0-${{ runner.os }}-${{ hashFiles('spikes/p0/src-tauri/Cargo.lock') }}
+          restore-keys: p0-${{ runner.os }}-
+      - run: cargo build --locked --release
+      - name: Window opens
+        timeout-minutes: 2
+        run: target/release/fudy-p0-spike --smoke
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+          key: p0-${{ runner.os }}-${{ hashFiles('spikes/p0/src-tauri/Cargo.lock') }}
+          restore-keys: p0-${{ runner.os }}-
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
+      - run: cargo build --locked --release
+      - name: Window opens
+        timeout-minutes: 2
+        # The release build is a GUI program, so the shell has to be told to wait for it.
+        # Start-Process -Wait would also wait for WebView2 processes that outlive the app.
+        run: |
+          $app = Start-Process target/release/fudy-p0-spike.exe -ArgumentList '--smoke' -PassThru
+          $null = $app.Handle # Without this, ExitCode stays empty.
+          if (-not $app.WaitForExit(60000)) { $app.Kill(); throw 'the app did not exit' }
+          exit $app.ExitCode
+      - uses: actions/upload-artifact@v7
+        with:
+          name: fudy-p0-spike-windows
+          path: spikes/p0/src-tauri/target/release/fudy-p0-spike.exe
+          if-no-files-found: error
+          retention-days: 7
