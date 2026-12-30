@@ -5,12 +5,39 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Fudy P0: thử nghiệm</title>
     <link rel="stylesheet" href="style.css" />
+    <script src="ready.js" defer></script>
     <script src="main.js" defer></script>
   </head>
   <body>
     <main>
       <h1>Fudy P0: thử nghiệm</h1>
-      <p>Khung ứng dụng đã mở được. Các phép đo sẽ được thêm sau.</p>
+      <form>
+        <fieldset>
+          <legend>Cách dựng note</legend>
+          <label
+            ><input type="radio" name="approach" value="windows" checked />A: mỗi note một cửa
+            sổ</label
+          >
+          <label
+            ><input type="radio" name="approach" value="overlay" />B: một lớp phủ mỗi màn
+            hình</label
+          >
+        </fieldset>
+        <label
+          >Số note
+          <select name="count">
+            <option>1</option>
+            <option selected>10</option>
+            <option>30</option>
+          </select>
+        </label>
+        <p>
+          <button type="submit">Mở note</button>
+          <button type="button" id="close">Đóng note</button>
+        </p>
+      </form>
+      <p>Kéo note bằng tờ giấy. Nhấn Esc để đóng mọi note.</p>
+      <p role="status"></p>
     </main>
   </body>
 </html>

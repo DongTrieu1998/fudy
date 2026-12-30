@@ -10,7 +10,8 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 # There is no dev server, so the UI is always embedded in the binary.
-tauri = { version = "2.13", features = ["custom-protocol"] }
+# macOS only offers transparent windows behind `macos-private-api`.
+tauri = { version = "2.13", features = ["custom-protocol", "macos-private-api"] }
 
 [lints.rust]
 unsafe_code = "forbid"

@@ -41,11 +41,15 @@ jobs:
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
       - run: cargo build --locked --release
-      - name: Window opens
-        timeout-minutes: 2
+      - name: Windows open
+        timeout-minutes: 3
         # GTK waits for the desktop portal on the session bus. The runner's own bus starts the
         # portal outside Xvfb, where it hangs; a private bus starts it inside.
-        run: xvfb-run -a dbus-run-session -- target/release/fudy-p0-spike --smoke
+        run: |
+          for scene in "" "--scene windows --notes 10" "--scene overlay --notes 10"; do
+            echo "smoke $scene"
+            xvfb-run -a dbus-run-session -- target/release/fudy-p0-spike --smoke $scene
+          done
 
   macos:
     runs-on: macos-latest
@@ -61,9 +65,13 @@ jobs:
           key: p0-${{ runner.os }}-${{ hashFiles('spikes/p0/src-tauri/Cargo.lock') }}
           restore-keys: p0-${{ runner.os }}-
       - run: cargo build --locked --release
-      - name: Window opens
-        timeout-minutes: 2
-        run: target/release/fudy-p0-spike --smoke
+      - name: Windows open
+        timeout-minutes: 3
+        run: |
+          for scene in "" "--scene windows --notes 10" "--scene overlay --notes 10"; do
+            echo "smoke $scene"
+            target/release/fudy-p0-spike --smoke $scene
+          done
 
   windows:
     runs-on: windows-latest
@@ -81,15 +89,18 @@ jobs:
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
       - run: cargo build --locked --release
-      - name: Window opens
-        timeout-minutes: 2
+      - name: Windows open
+        timeout-minutes: 3
         # The release build is a GUI program, so the shell has to be told to wait for it.
         # Start-Process -Wait would also wait for WebView2 processes that outlive the app.
         run: |
-          $app = Start-Process target/release/fudy-p0-spike.exe -ArgumentList '--smoke' -PassThru
-          $null = $app.Handle # Without this, ExitCode stays empty.
-          if (-not $app.WaitForExit(60000)) { $app.Kill(); throw 'the app did not exit' }
-          exit $app.ExitCode
+          foreach ($scene in '', '--scene windows --notes 10', '--scene overlay --notes 10') {
+            Write-Host "smoke $scene"
+            $app = Start-Process target/release/fudy-p0-spike.exe -ArgumentList "--smoke $scene" -PassThru
+            $null = $app.Handle # Without this, ExitCode stays empty.
+            if (-not $app.WaitForExit(60000)) { $app.Kill(); throw 'the app did not exit' }
+            if ($app.ExitCode -ne 0) { exit $app.ExitCode }
+          }
       - uses: actions/upload-artifact@v7
         with:
           name: fudy-p0-spike-windows
