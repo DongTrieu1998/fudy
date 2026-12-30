@@ -27,6 +27,8 @@ P4 và P5 độc lập với nhau, có thể đổi thứ tự. Các phase khác
 
 ## P0. Thử rủi ro
 
+**Đã xong ngày 30/12/2026.** Kết quả ở [báo cáo P0](10-bao-cao-p0.md). Vài phần của E-02 và E-05 chưa thử được, chuyển sang P1.
+
 **Mục tiêu:** trả lời những câu hỏi có thể làm đổ cả kiến trúc, bằng code thử nghiệm sẽ bỏ đi.
 
 **Thí nghiệm**
@@ -55,7 +57,7 @@ P4 và P5 độc lập với nhau, có thể đổi thứ tự. Các phase khác
 - Dữ liệu: F-DATA-01, F-DATA-02
 - Phát hành: F-REL-01, F-REL-02, F-REL-04
 
-**Thứ tự:** làm phần Phát hành trước. Từ đó mỗi chức năng mới tới tay người dùng thử bằng một lần bấm cập nhật.
+**Thứ tự:** thử lớp phủ thứ hai của [ADR 0009](adr/0009-cach-dung-cua-so-note.md) và làm phần Phát hành trước, hai việc song song. Từ đó mỗi chức năng mới tới tay người dùng thử bằng một lần bấm cập nhật.
 
 **Kết quả cần đạt:** tắt nguồn đột ngột khi đang gõ không mất quá một giây chữ cuối; khởi động lại thì mọi note về đúng chỗ.
 

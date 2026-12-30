@@ -1,6 +1,6 @@
 # 0001. Tauri, React và Rust
 
-**Trạng thái:** đã chốt, kiểm chứng ở P0
+**Trạng thái:** đã chốt, đã kiểm chứng ở [P0](../10-bao-cao-p0.md)
 
 ## Bối cảnh
 

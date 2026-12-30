@@ -15,6 +15,7 @@ Nguồn tham chiếu chính cho mọi quyết định về Fudy. Đặc tả chi
 | [07. Gói mở rộng](07-goi-mo-rong.md)               | Theme, item và plugin hoạt động ra sao?                  |
 | [08. MCP](08-mcp.md)                               | AI làm được gì, bị giới hạn thế nào?                     |
 | [09. Quy ước code và git](09-quy-uoc-code.md)      | Viết code, commit, review theo chuẩn nào?                |
+| [10. Báo cáo P0](10-bao-cao-p0.md)                 | Đã thử rủi ro nào, số đo ra sao?                         |
 | [Quyết định kiến trúc](adr/README.md)              | Vì sao chọn thế này mà không phải thế khác?              |
 
 ## Mã tham chiếu

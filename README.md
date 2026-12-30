@@ -2,7 +2,7 @@
 
 Dán note lên màn hình máy tính. Ghi trong vài giây, note hiện đúng lúc cần.
 
-> **Trạng thái:** đang thiết kế, chưa có bản cài đặt. Bước tiếp theo là [P0, thử rủi ro](docs/02-lo-trinh.md#p0-thử-rủi-ro).
+> **Trạng thái:** đang thiết kế, chưa có bản cài đặt. [P0, thử rủi ro](docs/10-bao-cao-p0.md) đã xong. Bước tiếp theo là [P1, note lõi](docs/02-lo-trinh.md#p1-note-lõi).
 
 ## Fudy sẽ có gì
 

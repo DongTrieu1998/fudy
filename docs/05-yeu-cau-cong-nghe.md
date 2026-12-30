@@ -4,7 +4,9 @@ Tài liệu đi từ **điều sản phẩm cần** đến **công nghệ đư�
 
 ## Yêu cầu phi chức năng
 
-Các con số đánh dấu † là **mục tiêu tạm**, được xác nhận hoặc sửa sau P0. Đo trên máy tham chiếu: 4 nhân, 8 GB RAM, SSD, Windows 11.
+Các con số đánh dấu † là **mục tiêu tạm**. [P0](10-bao-cao-p0.md) đạt NFR-01 đến NFR-05 với một lớp phủ, trên một máy mạnh hơn, nên vẫn phải đo lại bằng app thật trên máy tham chiếu: 4 nhân, 8 GB RAM, SSD, Windows 11.
+
+**Cách tính như Task Manager:** RAM là phần riêng đang nằm trong bộ nhớ (private working set), cộng mọi tiến trình của app. CPU là phần trăm của cả máy.
 
 | Mã     | Yêu cầu                                             | Chỉ tiêu                                |
 | ------ | --------------------------------------------------- | --------------------------------------- |
@@ -34,7 +36,7 @@ Các con số đánh dấu † là **mục tiêu tạm**, được xác nhận h
 | AI dùng được note                                 | F-MCP-01, NFR-10                    | MCP cục bộ qua stdio, SDK Rust chính thức | [0006](adr/0006-mcp-cuc-bo-mac-dinh-tat.md)  |
 | Ra Windows trước, không khóa đường sang hệ khác   | F-PLAT-01, F-PLAT-02, NFR-12        | Lớp nền tảng tách riêng                   | [0007](adr/0007-windows-truoc.md)            |
 | Chuẩn chung, ít tốn lượt chạy GitHub              | mọi phase                           | Kiểm tra ở máy, CI tối thiểu              | [0008](adr/0008-kiem-tra-o-may-truoc.md)     |
-| Note trong suốt, bấm xuyên qua vùng bóng          | F-NOTE-01, F-NOTE-11, NFR-03        | Chờ số đo P0                              | [0009](adr/0009-cach-dung-cua-so-note.md)    |
+| Note trong suốt, bấm xuyên qua vùng bóng          | F-NOTE-01, F-NOTE-11, NFR-03        | Lớp phủ, hai lớp mỗi màn hình             | [0009](adr/0009-cach-dung-cua-so-note.md)    |
 
 ## Bộ công nghệ
 
@@ -66,12 +68,12 @@ Phiên bản ổn định mới nhất vào ngày 29/12/2026, dùng làm mốc k
 | ------------------------------ | ---------------------------------- | ---------------------------- | ------------------------------- | ----------------------------- |
 | Dung lượng, RAM nền            | Nhỏ, dùng webview của hệ điều hành | Lớn, kèm Chromium            | Vừa                             | Vừa                           |
 | Dùng lại bản mẫu               | Gần như trực tiếp                  | Gần như trực tiếp            | Viết lại phần vẽ                | Viết lại phần vẽ              |
-| Nhiều cửa sổ trong suốt        | Có, cần đo (E-01, E-02)            | Có, dùng nhiều trong thực tế | Nhiều cửa sổ còn hạn chế        | Có, Fudy cũ đã làm            |
+| Nhiều cửa sổ trong suốt        | Có, lớp phủ đạt ở P0               | Có, dùng nhiều trong thực tế | Nhiều cửa sổ còn hạn chế        | Có, Fudy cũ đã làm            |
 | Theme bằng CSS                 | Có                                 | Có                           | Không                           | Không                         |
 | Lõi dùng chung cho MCP, plugin | Rust, chung một mã nguồn           | Cần thêm tiến trình Node     | Cần viết riêng                  | C++                           |
 | Rủi ro chính                   | Webview khác nhau giữa các hệ      | Nặng khi chạy nền cả ngày    | Cảm giác máy tính chưa tự nhiên | Đã quyết định không dùng tiếp |
 
-**Đường lùi:** nếu P0 cho thấy Tauri không đạt E-01 hoặc E-02, Electron là lựa chọn kế tiếp. Giao diện React và lõi Rust giữ lại được, lõi chạy như tiến trình phụ.
+**Đường lùi:** P0 đạt nên giữ Tauri. Nếu sau này không dùng được, Electron là lựa chọn kế tiếp. Giao diện React và lõi Rust giữ lại được, lõi chạy như tiến trình phụ.
 
 ## Giới hạn đã biết của nền tảng
 

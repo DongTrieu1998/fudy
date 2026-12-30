@@ -1,25 +1,39 @@
 # 0009. Cách dựng cửa sổ note
 
-**Trạng thái:** chờ số đo từ P0
+**Trạng thái:** đã chốt theo số đo P0
 
 ## Bối cảnh
 
 Note cần nền trong suốt để hiện góc cong và bóng mềm. Có hai cách, và chọn sai sẽ phải viết lại phần lớn phần cửa sổ.
 
-## Các lựa chọn
-
 |                       | A. Mỗi note một cửa sổ             | B. Một lớp phủ trong suốt mỗi màn hình |
 | --------------------- | ---------------------------------- | -------------------------------------- |
 | Ghim riêng từng note  | Tự nhiên, hệ điều hành lo          | Khó: cả lớp cùng nằm trên hoặc dưới    |
 | RAM khi nhiều note    | Tăng theo số note                  | Gần như cố định                        |
-| Bấm xuyên vùng trống  | Chỉ cần xử lý vùng bóng quanh note | Phải đổi liên tục theo vị trí chuột    |
+| Bấm xuyên vùng trống  | Chỉ cần xử lý vùng bóng quanh note | Phải theo hình của mọi note            |
 | Kéo qua màn hình khác | Hệ điều hành lo                    | Phải chuyển note giữa hai lớp          |
 | Trình đọc màn hình    | Mỗi note là một cửa sổ có tên      | Phải tự mô tả                          |
 
-## Quyết định tạm
+Trên máy Windows thật, A không đạt thời gian mở với 10 note và RAM với 30 note; B, đo với một lớp, đạt cả bốn chỉ tiêu đã đo: thời gian mở, RAM với 10 và 30 note, CPU khi nghỉ. Số đo ở [báo cáo P0](../10-bao-cao-p0.md).
 
-Nghiêng về **A** vì hành vi tự nhiên hơn. Chuyển sang B, hoặc cách lai, nếu A vượt NFR-03 hay NFR-04 ở thí nghiệm E-01.
+## Quyết định
+
+Dùng **B, hai lớp** cho mỗi màn hình có note:
+
+- **Lớp ghim:** luôn nằm trên app khác. Note mặc định ở đây.
+- **Lớp thường:** chứa note bỏ ghim, bị app khác che. Bấm một note thì cả nhóm bỏ ghim cùng nổi lên, nhưng vẫn nằm dưới note ghim.
+
+## Đánh đổi
+
+- Được: mở nhanh, RAM gần như không tăng theo số note.
+- Mất: note bỏ ghim không xen riêng lẻ giữa các cửa sổ khác được.
+- Mất: phải tự lo việc kéo note sang màn hình khác và mô tả note cho trình đọc màn hình.
+- Mất: một lớp hỏng thì mọi note trong lớp đó cùng mất, phải tự dựng lại lớp.
+- **Rủi ro:** lớp thường chưa được thử ở P0; chưa đo RAM và thời gian mở khi có đủ hai lớp.
+- **Rủi ro:** macOS chưa có bấm xuyên cho lớp phủ, phải giải quyết ở P6.
+
+**Đường lùi:** lớp thường khó dùng hoặc quá nặng thì note bỏ ghim dùng cửa sổ riêng như A, note ghim vẫn ở B. Khi đó bỏ ghim nhiều note sẽ gặp lại giới hạn của A.
 
 ## Xem lại khi
 
-Có báo cáo P0. Khi đó cập nhật trạng thái file này kèm số đo.
+Thử lớp thường ở đầu P1 không đạt, hoặc người dùng than phiền về note bỏ ghim đi theo nhóm.
