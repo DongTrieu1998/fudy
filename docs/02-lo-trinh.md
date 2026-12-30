@@ -1,6 +1,6 @@
 # 02. Lộ trình
 
-Mỗi phase kết thúc khi đạt **điều kiện hoàn thành**, không theo ngày. Chi tiết từng chức năng nằm ở [03. Chức năng](03-chuc-nang.md).
+Mỗi phase kết thúc khi đạt **điều kiện hoàn thành**, không theo ngày. Đặc tả từng chức năng nằm trên Trello, mở từ mục lục ở [03. Chức năng](03-chuc-nang.md).
 
 ## Tổng quan
 

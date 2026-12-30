@@ -51,12 +51,12 @@ Khi hai lựa chọn xung đột, nguyên tắc đứng trước thắng.
 
 Bản cũ (C++/QML) có bốn lỗi thiết kế. Bản mới biến chúng thành yêu cầu bắt buộc.
 
-| Lỗi ở bản cũ                                          | Yêu cầu ở bản mới                                       |
-| ----------------------------------------------------- | ------------------------------------------------------- |
-| Database nằm cạnh file chạy, có nơi không ghi được    | [F-DATA-01](03-chuc-nang.md): thư mục người dùng        |
-| Chữ chỉ được lưu khi bấm đóng note                    | [F-NOTE-02](03-chuc-nang.md): tự lưu khi gõ             |
-| "Delete All Items" xóa ngay, không hỏi, không lấy lại | [F-DATA-02](03-chuc-nang.md): mọi lần xóa hoàn tác được |
-| Ngày trên note luôn là hôm nay                        | [F-DATA-01](03-chuc-nang.md): lưu thời điểm tạo thật    |
+| Lỗi ở bản cũ                                          | Yêu cầu ở bản mới                                                     |
+| ----------------------------------------------------- | --------------------------------------------------------------------- |
+| Database nằm cạnh file chạy, có nơi không ghi được    | [F-DATA-01](https://trello.com/c/Ukj2Mg9W): thư mục người dùng        |
+| Chữ chỉ được lưu khi bấm đóng note                    | [F-NOTE-02](https://trello.com/c/dO0ZiAPH): tự lưu khi gõ             |
+| "Delete All Items" xóa ngay, không hỏi, không lấy lại | [F-DATA-02](https://trello.com/c/x9xvBonX): mọi lần xóa hoàn tác được |
+| Ngày trên note luôn là hôm nay                        | [F-DATA-01](https://trello.com/c/Ukj2Mg9W): lưu thời điểm tạo thật    |
 
 ## Thước đo thành công
 

@@ -122,7 +122,7 @@ Thay đổi chỉ có tài liệu, hoặc dưới 10 dòng và không đụng lo
 
 **Theo dõi trên Trello**
 
-- Board `Fudy` là nơi theo dõi duy nhất. Không tạo việc song song trên GitHub Issues.
+- Board `Fudy` là nơi theo dõi việc duy nhất. Board `Fudy - Spec` chỉ giữ đặc tả, không theo dõi tiến độ. Thẻ task có link tới thẻ spec liên quan. Không tạo việc song song trên GitHub Issues.
 - Tên thẻ bắt đầu bằng mã: `FUDY-16 [Task] Dựng note theo hai cách`. Số là số Trello tự đánh, nằm trong link thẻ (`trello.com/c/rzc2oPkI/16-…`), nên chỉ biết sau khi tạo: tạo thẻ xong thì thêm mã vào tên ngay.
 - **Story** nói kết quả người dùng cần, có checklist tiêu chí. **Task** là việc cụ thể, có link về story.
 - Khi một phase bắt đầu thì tách đủ story và task của phase đó. Phase chưa tới chỉ có một thẻ ở Backlog.
@@ -144,17 +144,19 @@ Không bao giờ force push lên `main`.
 
 ## Đổi thiết kế hoặc đặc tả
 
-Tạo thẻ Trello trước, rồi khi làm thẻ thì cập nhật đúng nơi giữ nội dung đó:
+Tạo thẻ việc trên board `Fudy` trước, rồi khi làm thẻ thì cập nhật đúng nơi giữ nội dung đó:
 
-| Thay đổi                                      | Cập nhật ở                                         |
-| --------------------------------------------- | -------------------------------------------------- |
-| Hình ảnh, bố cục, component, màu, chữ         | Penpot, và giá trị tương ứng ở tài liệu 04         |
-| Chuyển động, phím tắt, quy tắc tiếp cận       | Tài liệu 04                                        |
-| Hành vi, trường hợp biên, tiêu chí nghiệm thu | Tài liệu 03                                        |
-| Phạm vi, thứ tự phase                         | Tài liệu 02                                        |
-| Công nghệ, kiến trúc                          | Tài liệu 05 đến 08, thêm ADR nếu là quyết định lớn |
+| Thay đổi                                      | Cập nhật ở                                                            |
+| --------------------------------------------- | --------------------------------------------------------------------- |
+| Hình ảnh, bố cục, component, màu, chữ         | Penpot, và giá trị tương ứng ở tài liệu 04                            |
+| Chuyển động, phím tắt, quy tắc tiếp cận       | Tài liệu 04                                                           |
+| Hành vi, trường hợp biên, tiêu chí nghiệm thu | Thẻ trên board [Fudy - Spec](https://trello.com/b/Sg7q8wCg/fudy-spec) |
+| Thêm, bỏ chức năng, đổi phase                 | Thẻ spec, tài liệu 02 và mục lục ở 03                                 |
+| Công nghệ, kiến trúc                          | Tài liệu 05 đến 08, thêm ADR nếu là quyết định lớn                    |
 
-- Thẻ ghi rõ: đổi gì, vì sao, những nơi phải cập nhật. Thẻ chỉ xong khi mọi nơi đã khớp nhau.
+- Sửa thẻ spec thì bình luận trên thẻ đó: đổi gì, vì sao, thẻ `FUDY` nào.
+- **Ngoại lệ:** chủ dự án được sửa thẳng thẻ spec, không cần thẻ việc trước. Bên đang làm phải đọc lại thẻ spec ngay trước khi code và trước khi review; thấy đã đổi thì dừng, báo chủ dự án ảnh hưởng tới đâu, và tạo thẻ việc nếu phải sửa code.
+- Thẻ việc ghi rõ: đổi gì, vì sao, những nơi phải cập nhật. Thẻ việc chỉ xong khi mọi nơi đã khớp nhau.
 - Cập nhật thiết kế và đặc tả trước, code theo sau. Phần code lớn thì tách thẻ riêng, có link về thẻ thiết kế.
 - Không sửa thẳng code cho khác thiết kế. Thấy thiết kế chưa ổn thì tạo thẻ.
 
@@ -210,5 +212,5 @@ Hook ở máy làm phần lớn việc. CI chỉ xác nhận lại, vì hook có
 
 ## Tài liệu
 
-- Đổi hành vi thì sửa tài liệu trong cùng pull request.
+- Đổi hành vi thì sửa thẻ spec trong cùng thẻ việc, và tài liệu liên quan trong cùng pull request.
 - Đổi quyết định lớn thì thêm ADR mới, không sửa nội dung ADR cũ. Cách làm ở [adr/README](adr/README.md).
