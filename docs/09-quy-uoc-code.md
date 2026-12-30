@@ -15,7 +15,7 @@ Công cụ làm được thì để công cụ làm. Tài liệu này ghi nhữn
 - **Tên nói rõ ý nghĩa**, không viết tắt trừ từ ai cũng biết (`id`, `url`). Tên theo thuật ngữ ở [01](01-san-pham.md#thuật-ngữ): `pin`, `collapse`, `takeDown`, `archive`, `trash`.
 - **Hàm làm một việc.** Hàm có hậu quả thì tên là động từ; hàm trả đúng sai bắt đầu bằng `is`, `has`, `can`.
 - **Comment giải thích vì sao**, không kể lại code làm gì. Cách xử lý lạ phải kèm lý do hoặc đường dẫn.
-- **Không để code chết**, không comment bỏ code. `TODO` phải kèm số issue: `TODO(#12): …`.
+- **Không để code chết**, không comment bỏ code. `TODO` phải kèm mã thẻ Trello: `TODO(aPKHyDUF): …`.
 - **Lỗi không được nuốt im lặng.** Xử lý được thì xử lý, không thì trả lên trên kèm ngữ cảnh.
 - **Không ghi nội dung note** vào log, thông báo lỗi hay dữ liệu test lấy từ máy thật.
 - **Thêm thư viện** phải có lý do trong mô tả pull request: đang được bảo trì, giấy phép hợp với MIT, và không tự viết được trong vài chục dòng.
@@ -95,7 +95,7 @@ Refs: F-NOTE-03
 
 Theo đúng thứ tự, không bỏ bước:
 
-1. **Ticket:** mỗi việc có một GitHub Issue trước khi viết dòng code đầu tiên, gồm mục tiêu, tiêu chí xong (`F-…/A…` hoặc `E-…`), phụ thuộc. Chưa có ticket thì chưa được code.
+1. **Ticket:** mỗi việc có một thẻ task trên [Trello](https://trello.com/b/AAgDZlJG/fudy) trước khi viết dòng code đầu tiên, gồm story liên quan, tiêu chí xong (`F-…/A…` hoặc `E-…`), phụ thuộc. Chưa có thẻ thì chưa được code.
 2. **Viết code** kèm test trên nhánh riêng.
 3. **Review** trước khi push. Người hoặc agent review không phải là bên viết code. Mỗi lỗi ghi file và dòng, mức độ (chặn, nên sửa, góp ý), cách tái hiện. Còn lỗi chặn thì chưa được push.
 4. **Push và mở pull request.** Hook pre-push phải qua.
@@ -109,13 +109,15 @@ Phải có chủ dự án đồng ý trước khi gộp: thay đổi một quy�
 
 Thay đổi chỉ có tài liệu, hoặc dưới 10 dòng và không đụng logic, không cần người review riêng, nhưng vẫn đi qua pull request và CI.
 
-**Theo dõi bằng ticket**
+**Theo dõi trên Trello**
 
-- Mỗi phase là một milestone. Ticket của phase được tạo đủ khi phase bắt đầu, kèm một ticket tổng quan.
-- Một ticket, một nhánh, một pull request. Mô tả pull request có `Closes #12`.
-- Nhãn trạng thái đổi ngay khi chuyển bước: `status: todo` → `status: doing` → `status: review` → `status: testing` → đóng. `status: needs-owner` là đang chờ chủ dự án.
-- Phát sinh việc ngoài phạm vi thì tạo ticket mới, không làm kèm.
-- Tích tiêu chí trong ticket khi đã kiểm chứng, không tích khi mới viết xong.
+- Board `Fudy` là nơi theo dõi duy nhất. Không tạo việc song song trên GitHub Issues.
+- **Story** nói kết quả người dùng cần, có checklist tiêu chí. **Task** là việc cụ thể, có link về story.
+- Khi một phase bắt đầu thì tách đủ story và task của phase đó. Phase chưa tới chỉ có một thẻ ở Backlog.
+- Thẻ đi theo cột: Backlog → Todo → Doing → Review → Testing → Done. Cột "Chờ bạn" là đang chờ chủ dự án. Chuyển thẻ ngay khi chuyển bước.
+- Một task, một nhánh, một pull request. Mô tả pull request có link thẻ, thẻ có bình luận kèm link pull request.
+- Phát sinh việc ngoài phạm vi thì tạo thẻ mới, không làm kèm.
+- Tích tiêu chí của story khi đã kiểm chứng, không tích khi mới viết xong.
 
 **Cách gộp để commit chỉ đứng tên tác giả:** gom nhánh thành một commit, đợi CI xanh trên đúng commit đó, rồi đẩy thẳng lên `main`. GitHub tự đánh dấu pull request là đã gộp.
 
