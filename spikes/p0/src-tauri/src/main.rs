@@ -8,6 +8,8 @@ mod capture_stats;
 mod capture_test;
 mod click_test;
 mod click_through;
+mod foreground;
+mod foreground_test;
 mod layout;
 mod measure;
 mod procs;
@@ -263,6 +265,9 @@ fn main() {
     if let Some(code) = capture_test::run_if_requested(std::env::args().skip(1)) {
         std::process::exit(code);
     }
+    if let Some(code) = foreground_test::run_if_requested(std::env::args().skip(1)) {
+        std::process::exit(code);
+    }
 
     let parsed = match click_test::requested(std::env::args().skip(1)) {
         Some(mode) => mode.map(|mode| {
@@ -312,6 +317,7 @@ fn main() {
         .manage(Scene::default())
         .manage(capture::Capture::default())
         .manage(measure::Probe::from_env())
+        .manage(foreground::Shown::default())
         .invoke_handler(tauri::generate_handler![
             ui_ready,
             ui_failed,
@@ -326,12 +332,14 @@ fn main() {
             capture::capture_hide,
             capture::capture_status,
             click_through::set_note_shapes,
-            click_test::click_seen
+            click_test::click_seen,
+            foreground::watch_foreground
         ])
         .setup(move |app| {
             // Normal use only: a hidden window would keep a --scene run alive.
             if !args.smoke && args.scene.is_none() && click_test.is_none() {
                 capture::install(app.handle());
+                foreground::install(app.handle());
             }
             let started = match click_test {
                 Some(mode) => click_test::start(app.handle(), mode),

@@ -10,7 +10,7 @@ mod linux;
 #[cfg(target_os = "linux")]
 use linux as system;
 
-// The only unsafe code of the app: Win32 has no safe interface.
+// Unsafe is allowed here and in one other module: Win32 has no safe interface.
 #[cfg(windows)]
 #[allow(unsafe_code)]
 mod windows;

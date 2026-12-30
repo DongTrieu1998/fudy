@@ -1,6 +1,6 @@
 # Thử rủi ro P0
 
-Code thử nghiệm, sẽ bỏ đi sau P0. Hiện có khung app chạy được trên Windows, macOS, Linux (E-06) và hai cách dựng note nổi để so sánh ([lộ trình](../../docs/02-lo-trinh.md#p0-thử-rủi-ro)). Phép đo đã có: [RAM, CPU, thời gian mở](#đo-hai-cách) (E-01) và [độ trễ ghi nhanh](#ghi-nhanh-và-độ-trễ-e-03) (E-03); chưa có số đo trên máy thật.
+Code thử nghiệm, sẽ bỏ đi sau P0. Hiện có khung app chạy được trên Windows, macOS, Linux (E-06) và hai cách dựng note nổi để so sánh ([lộ trình](../../docs/02-lo-trinh.md#p0-thử-rủi-ro)). Phép đo đã có: [RAM, CPU, thời gian mở](#đo-hai-cách) (E-01), [độ trễ ghi nhanh](#ghi-nhanh-và-độ-trễ-e-03) (E-03) và [nhận biết app đang ở trên cùng](#app-đang-ở-trên-cùng-e-04) (E-04); chưa có số đo trên máy thật.
 
 ## Cách chạy
 
@@ -126,13 +126,50 @@ Mã thoát: 0 khi đo được, **kể cả khi "không đạt" vì chậm** (xe
 - macOS: chưa thử. Ẩn ô không trả bàn phím về app trước, và lệnh đo cần quyền Accessibility.
 - `Ctrl+Alt` trùng AltGr trên một số bàn phím châu Âu.
 
+## App đang ở trên cùng (E-04)
+
+Mở app không tham số thì cửa sổ điều khiển hiện "App đang ở trên cùng: <tên file chạy>". Chính Fudy bị bỏ qua: quay lại Fudy vẫn thấy app vừa dùng. App chỉ đọc tên file chạy, không đọc tiêu đề cửa sổ, không ghi tên ra file hay log.
+
+App nghe sự kiện của hệ điều hành, **không quét liên tục**:
+
+- **Windows:** `SetWinEventHook` (`EVENT_SYSTEM_FOREGROUND`, `MINIMIZESTART/END`), ngoài tiến trình. Sự kiện có thể đến trước khi đổi xong và thu nhỏ không phải lúc nào cũng báo đổi cửa sổ, nên sau mỗi sự kiện có **một** hẹn giờ 100 ms nhìn lại một lần. Riêng khung app Store chưa có app bên trong thì nhìn lại tối đa 10 lần, cách nhau 200 ms, rồi dừng. Thanh tác vụ và ô Alt+Tab được bỏ qua. App từ Store nằm trong khung của `ApplicationFrameHost`, tên lấy từ cửa sổ con của nó.
+- **Linux X11:** `PropertyNotify` của `_NET_ACTIVE_WINDOW` trên cửa sổ gốc, tên lấy theo `_NET_WM_PID`. Trình quản lý cửa sổ không hỗ trợ thì báo "chưa hỗ trợ".
+- **macOS: chưa hỗ trợ.**
+
+```bash
+cargo run --release -- --foreground-test <thư mục ra>   # ghi foreground.json, khoảng nửa phút
+```
+
+Lệnh đo chép file chạy sang thư mục tạm thành `fudy-decoy-a` và `fudy-decoy-b`, mở hai cửa sổ, chuyển qua lại 30 lần rồi xóa thư mục. Tiến trình đo không có cửa sổ, chỉ nghe. Trong lúc đo đừng đụng chuột, bàn phím. Số đo từ ngay trước lệnh chuyển tới khi bộ nghe có tên đúng, **gồm cả** đường ống tới app kia và lúc nó tự đưa cửa sổ lên; trên Windows, nếu `SetForegroundWindow` bị từ chối thì thư viện cửa sổ (tao) giả lập một lần nhấn Alt rồi gọi lại, thời gian đó cũng nằm trong số đo. **Trượt:** quá 2 giây (`timeout`), báo tên khác hoặc không đọc được tên trong lúc chuyển hay 300 ms sau đó (`wrong-app`; báo cáo chỉ ghi "app khác"), hoặc không đưa được app còn lại lên trước (`not-ready`). Lần trượt tính là chậm nhất. **Đạt** khi p95 dưới 200 ms. `idleCpu` là CPU của tiến trình nghe trong 10 giây không chuyển gì (không gồm webview của app thật); không đo được thì ghi lý do. Windows đo CPU theo bước khoảng 15,6 ms.
+
+**Quá giờ:** sau 240 giây (ví dụ hầu hết các lần đều trượt, mỗi lần chờ nhiều giây) lệnh ghi các lần đã đo, tắt hai app thử, xóa thư mục tạm rồi thoát với mã 1. Chưa lần nào đo được thì báo cáo cũ đã đủ (`complete: true`) được giữ nguyên.
+
+Mã thoát: 0 khi đo được, kể cả "không đạt" vì chậm; 1 khi không đo được, không lần nào nhận đúng, quá 240 giây hoặc không ghi được file (báo cáo khi đó có `complete: false`, `verdict` "chưa đủ"); 2 khi sai tham số. Lệnh bị tắt giữa chừng thì `foreground.json` cũ còn nguyên, nhưng thư mục tạm `fudy-p0-foreground-*` bị bỏ lại.
+
+**Cần thử tay trên Windows** (chưa thử trên máy thật), xem dòng "App đang ở trên cùng" sau mỗi bước rồi bấm lại vào Fudy:
+
+- Chuyển qua Notepad, trình duyệt bằng chuột, Alt+Tab (nhanh và giữ lâu), bấm thanh tác vụ, Win+D.
+- App từ Store (Máy tính, Cài đặt): phải ra tên của app, không phải `ApplicationFrameHost.exe`, cả lúc mới mở và lúc khôi phục từ thu nhỏ.
+- App chạy quyền quản trị (Task Manager): ra tên hoặc "không đọc được tên", không được giữ tên app trước.
+- Thu nhỏ app đang ở trên, đóng app đang ở trên, chuyển thật nhanh nhiều lần: trạng thái cuối phải đúng.
+
+**Giới hạn:**
+
+- Đóng app đang ở trên mà Fudy nhận tiêu điểm ngay sau đó thì dòng này vẫn ghi tên app đã đóng.
+- Linux: chỉ thấy app X11; trong phiên Wayland chỉ thấy app chạy qua XWayland. Tên dựa vào `_NET_WM_PID` do app tự khai: app không khai thì "không đọc được tên", app trong sandbox có thể khai sai. Tiến trình của người dùng khác chỉ đọc được 15 ký tự đầu của tên.
+- Windows: app Store mở lâu hơn khoảng 2 giây có thể vẫn "không đọc được tên" cho tới lần chuyển app kế tiếp.
+- Linux: mở Fudy trước trình quản lý cửa sổ thì báo "chưa hỗ trợ" cho tới khi mở lại Fudy.
+- Linux: hiện desktop trống (Win+D) mà app chưa thu nhỏ thì có thể vẫn ghi tên app vừa dùng.
+- Đừng chạy hai lệnh đo cùng lúc: hai lần đo giành tiêu điểm của nhau và dùng app thử trùng tên.
+- Số đo trên Xvfb hay máy ảo CI không thay cho máy thật.
+
 ## Khác biệt giữa ba hệ
 
-| Điểm             | Windows                                                                                       | macOS                            | Linux                                                             |
-| ---------------- | --------------------------------------------------------------------------------------------- | -------------------------------- | ----------------------------------------------------------------- |
-| Webview          | WebView2, máy phải có sẵn runtime                                                             | WKWebView của hệ điều hành       | WebKitGTK 4.1, cài thêm gói hệ thống                              |
-| Biểu tượng       | `icons/icon.ico` nhúng vào file `.exe`                                                        | Chưa có, vì chưa đóng gói `.app` | `icons/icon.png`                                                  |
-| Chạy `--smoke`   | Bản release là app đồ họa, shell phải chờ nó thoát                                            | Chạy thẳng                       | Cần màn hình, CI dùng `xvfb-run`                                  |
-| Kiểm tra trên CI | clippy, test, build, mở cửa sổ, tự thử bấm xuyên, tải lên file chạy, đo rút gọn, đo ghi nhanh | build, mở cửa sổ                 | fmt, clippy, test, build, mở cửa sổ, đo rút gọn, tự thử bấm xuyên |
+| Điểm             | Windows                                                                                                         | macOS                            | Linux                                                                               |
+| ---------------- | --------------------------------------------------------------------------------------------------------------- | -------------------------------- | ----------------------------------------------------------------------------------- |
+| Webview          | WebView2, máy phải có sẵn runtime                                                                               | WKWebView của hệ điều hành       | WebKitGTK 4.1, cài thêm gói hệ thống                                                |
+| Biểu tượng       | `icons/icon.ico` nhúng vào file `.exe`                                                                          | Chưa có, vì chưa đóng gói `.app` | `icons/icon.png`                                                                    |
+| Chạy `--smoke`   | Bản release là app đồ họa, shell phải chờ nó thoát                                                              | Chạy thẳng                       | Cần màn hình, CI dùng `xvfb-run`                                                    |
+| Kiểm tra trên CI | clippy, test, build, mở cửa sổ, tự thử bấm xuyên, tải lên file chạy, đo rút gọn, đo ghi nhanh, đo nhận biết app | build, mở cửa sổ                 | fmt, clippy, test, build, mở cửa sổ, đo rút gọn, tự thử bấm xuyên, đo nhận biết app |
 
 Bản release trên Windows không in được thông báo lỗi ra cửa sổ lệnh; dựa vào mã thoát.

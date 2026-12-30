@@ -72,6 +72,20 @@ jobs:
           path: spikes/p0/src-tauri/click-test/click-test.json
           if-no-files-found: warn
           retention-days: 7
+      # Passes when the switches could be measured; the verdict is in foreground.json.
+      - name: Foreground app latency
+        timeout-minutes: 6
+        # A window manager is needed: it is what reports the active window.
+        run: |
+          xvfb-run -a dbus-run-session -- sh -c \
+            'openbox & sleep 2; target/release/fudy-p0-spike --foreground-test foreground'
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: fudy-p0-foreground-linux
+          path: spikes/p0/src-tauri/foreground/foreground.json
+          if-no-files-found: warn
+          retention-days: 7
 
   macos:
     runs-on: macos-latest
@@ -111,6 +125,7 @@ jobs:
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
       - run: cargo build --locked --release
+        id: build
       - name: Windows open
         timeout-minutes: 3
         # The release build is a GUI program, so the shell has to be told to wait for it.
@@ -175,5 +190,23 @@ jobs:
         with:
           name: fudy-p0-capture-windows
           path: spikes/p0/src-tauri/capture/capture.json
+          if-no-files-found: warn
+          retention-days: 7
+      # Also after a failure of an earlier check, as long as there is a program to run.
+      - name: Foreground app latency
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        timeout-minutes: 6
+        run: |
+          $app = Start-Process target/release/fudy-p0-spike.exe -ArgumentList '--foreground-test foreground' -PassThru `
+            -RedirectStandardOutput foreground.out -RedirectStandardError foreground.err
+          $null = $app.Handle
+          if (-not $app.WaitForExit(270000)) { $app.Kill(); throw 'the test did not exit' }
+          Get-Content foreground.out, foreground.err
+          exit $app.ExitCode
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: fudy-p0-foreground-windows
+          path: spikes/p0/src-tauri/foreground/foreground.json
           if-no-files-found: warn
           retention-days: 7
