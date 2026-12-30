@@ -21,6 +21,7 @@ Code xong → review → đạt mới push và mở pull request → test đạt
 
 - AI được tự mở và tự gộp pull request khi đi đủ các bước trên.
 - Agent viết code không tự review code của mình. Còn lỗi chặn thì không push.
+- Test tự động xanh chưa phải là đạt. Phải có thêm một agent dùng thử app bằng chuột và bàn phím để tìm trường hợp test chưa có, theo mục "Test khám phá" trong tài liệu 09.
 - Tiêu chí cần máy Windows thật thì chờ chủ dự án thử, không tự coi là đạt.
 - Phải hỏi trước khi gộp: đổi ADR, đổi cấu trúc dữ liệu đã phát hành, phát hành phiên bản.
 

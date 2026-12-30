@@ -99,7 +99,10 @@ Theo đúng thứ tự, không bỏ bước:
 2. **Viết code** kèm test trên nhánh riêng.
 3. **Review** trước khi push. Người hoặc agent review không phải là bên viết code. Mỗi lỗi ghi file và dòng, mức độ (chặn, nên sửa, góp ý), cách tái hiện. Còn lỗi chặn thì chưa được push.
 4. **Push và mở pull request.** Hook pre-push phải qua.
-5. **Test:** CI xanh, và mọi tiêu chí nghiệm thu liên quan đã được thử. Phần chỉ thấy được trên máy thật (cửa sổ, phím tắt, khay hệ thống) phải có người thử trên hệ điều hành đó và ghi kết quả vào pull request.
+5. **Test**, gồm ba lớp và phải đạt cả ba:
+   - **Tự động:** CI xanh, mọi tiêu chí nghiệm thu liên quan có test.
+   - **Khám phá:** một agent không viết code đó dùng thử app bằng chuột và bàn phím, tìm những trường hợp test chưa có. Xem [Test khám phá](#test-khám-phá).
+   - **Máy thật:** phần chỉ thấy được trên hệ điều hành đích (cửa sổ, phím tắt, khay hệ thống) phải có người thử trên hệ đó và ghi kết quả vào pull request.
 6. **Gộp vào `main`.**
 
 Phải có chủ dự án đồng ý trước khi gộp: thay đổi một quyết định trong ADR, thay đổi cấu trúc dữ liệu đã phát hành, và phát hành phiên bản.
@@ -116,6 +119,31 @@ git push origin HEAD:main         # chỉ thành công khi là fast-forward
 ```
 
 Không bao giờ force push lên `main`.
+
+## Test khám phá
+
+Chạy sau khi test tự động đã xanh, cho mọi thay đổi người dùng nhìn thấy hoặc bấm được. Thay đổi chỉ có tài liệu, cấu hình thì bỏ qua.
+
+**Cách làm**
+
+1. Agent đọc đặc tả và danh sách test đã có, rồi liệt kê những gì **chưa** được test.
+2. Mở app đã build và điều khiển bằng thao tác thật: di chuột, bấm, nhấn đúp, kéo thả, cuộn, gõ phím, tổ hợp phím. Không gọi thẳng hàm hay sửa trạng thái bên trong để đi tắt.
+3. Chụp màn hình trước và sau mỗi bước quan trọng, và nhìn ảnh để đánh giá, không chỉ dựa vào log.
+
+**Luôn thử các nhóm sau, chọn phần liên quan**
+
+- **Thao tác lạ:** nhấn đúp thay vì nhấn một lần, bấm liên tục, thả chuột ngoài cửa sổ, nhấn Esc giữa lúc kéo, hai thao tác cùng lúc.
+- **Bàn phím:** đi hết chức năng mà không dùng chuột, giữ phím, phím tắt khi đang soạn, bộ gõ tiếng Việt.
+- **Dữ liệu biên:** rỗng, rất dài, nhiều dòng, emoji, tiếng Việt có dấu, dán từ web.
+- **Gián đoạn:** tắt đột ngột, mở hai lần, mất mạng, máy ngủ, đổi giờ, rút màn hình.
+- **Màn hình:** tỉ lệ 100%, 150%, 200%, sáng và tối, giảm chuyển động.
+- **Số lượng:** không có note nào, một note, rất nhiều note.
+
+**Kết quả ghi vào pull request:** đã thử gì, lỗi tìm được kèm các bước tái hiện và ảnh, phần nào không thử được và vì sao.
+
+**Lỗi tìm được** phải có test tự động tái hiện trước khi sửa, để lần sau không cần tìm lại bằng tay. Sửa xong thì review lại và thử lại phần bị ảnh hưởng. Còn lỗi mức chặn thì không gộp.
+
+**Môi trường, theo thứ tự ưu tiên:** máy ảo có màn hình ảo và chuột phím giả lập, rồi máy Windows của GitHub Actions. Điều khiển máy tính cá nhân của chủ dự án chỉ khi được đồng ý trong chính phiên làm việc đó.
 
 ## Git hook
 
