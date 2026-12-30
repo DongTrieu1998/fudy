@@ -84,6 +84,96 @@ function noteElement(index) {
   );
 }
 
+// The outline of each paper, read back from the drawing itself, so that the app
+// lets clicks through exactly where nothing is drawn but shadow. Kept per note,
+// relative to its drawing: a click right after a drop must not wait for it.
+let outlines = new WeakMap();
+
+function measure(edge) {
+  const length = edge.getTotalLength();
+  const steps = Math.ceil(length / 2);
+  const points = Array.from({ length: steps }, (_, i) => {
+    const point = edge.getPointAtLength((length * i) / steps);
+    return [point.x, point.y];
+  });
+  // Points along a straight line say nothing: without them there is far less to
+  // send. A point goes only if every one skipped so far stays near the new edge.
+  const kept = [points[0]];
+  let from = 0;
+  for (let i = 1; i < steps; i++) {
+    const [ax, ay] = points[from];
+    const [cx, cy] = points[(i + 1) % steps];
+    const limit = 0.25 * Math.hypot(cx - ax, cy - ay);
+    const strays = ([x, y]) => Math.abs((x - ax) * (cy - ay) - (y - ay) * (cx - ax)) > limit;
+    if (points.slice(from + 1, i + 1).some(strays)) {
+      kept.push(points[i]);
+      from = i;
+    }
+  }
+  return kept;
+}
+
+function outline(note) {
+  const svg = note.querySelector('.paper');
+  if (!outlines.has(note)) outlines.set(note, measure(svg.querySelector('.edge')));
+  const { left, top } = svg.getBoundingClientRect();
+  return outlines.get(note).map(([x, y]) => [left + x, top + y]);
+}
+
+// While a note of the overlay is carried, the whole window takes the mouse. The
+// drop can reach the page late, and a click right after it must not fall through
+// to the window underneath.
+function wholeWindow() {
+  const { innerWidth: w, innerHeight: h } = window;
+  return [
+    [0, 0],
+    [w, 0],
+    [w, h],
+    [0, h],
+  ];
+}
+
+async function sendShapes() {
+  const shapes = document.querySelector('.note.drag')
+    ? [wholeWindow()]
+    : Array.from(document.querySelectorAll('.note'), outline);
+  return invoke('set_note_shapes', { shapes, ratio: window.devicePixelRatio });
+}
+
+let sending = false;
+let stale = false;
+
+// Never two at once, so they arrive in order; what changed meanwhile goes next.
+async function updateShapes() {
+  stale = true;
+  if (sending) return;
+  sending = true;
+  while (stale) {
+    stale = false;
+    await sendShapes().catch(console.error);
+  }
+  sending = false;
+}
+
+// After a change of size or scale.
+function remeasure() {
+  outlines = new WeakMap();
+  updateShapes();
+}
+
+// Another monitor may have another scale without the CSS size changing, so
+// `resize` alone misses it. The query only matches one scale: renew it each time.
+function watchScale() {
+  window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`).addEventListener(
+    'change',
+    () => {
+      remeasure();
+      watchScale();
+    },
+    { once: true },
+  );
+}
+
 let front = 0; // Not `top`: that name is taken by the window itself.
 
 function moveTo(note, x, y) {
@@ -97,20 +187,33 @@ function moveTo(note, x, y) {
 // Approach B: the notes move inside the overlay.
 function dragInPage(note) {
   let grab = null;
+  let moved = false;
   note.addEventListener('pointerdown', (event) => {
     if (event.button !== 0) return;
     grab = [event.clientX - note.offsetLeft, event.clientY - note.offsetTop];
     note.setPointerCapture(event.pointerId);
     note.style.zIndex = ++front;
     note.classList.add('drag');
+    moved = false;
   });
-  note.addEventListener('pointermove', (event) => {
-    if (grab) moveTo(note, event.clientX - grab[0], event.clientY - grab[1]);
-  });
-  note.addEventListener('lostpointercapture', () => {
+  const drop = () => {
     grab = null;
     note.classList.remove('drag');
+    updateShapes();
+  };
+  // On the window: should the release get lost (the screen was locked), the next
+  // move anywhere ends the drag, or the overlay would go on blocking the screen.
+  window.addEventListener('pointermove', (event) => {
+    if (!grab) return;
+    if (!(event.buttons & 1)) {
+      drop();
+      return;
+    }
+    moveTo(note, event.clientX - grab[0], event.clientY - grab[1]);
+    if (!moved) updateShapes();
+    moved = true;
   });
+  note.addEventListener('lostpointercapture', drop);
 }
 
 // Approach A: the note is its own window, which the app moves after the pointer.
@@ -155,7 +258,7 @@ function dragWindow(note) {
   const release = (event) => {
     held = false;
     // At once, not at the next frame: the pointer may not stay where it was let go.
-    if (dragging || travelled(event)) send();
+    if (dragging || travelled(event)) send().then(updateShapes);
   };
 
   note.addEventListener('pointerdown', (event) => {
@@ -208,6 +311,9 @@ async function main() {
     (inOverlay ? dragInPage : dragWindow)(note);
     document.body.append(note);
   }
+  await sendShapes();
+  window.addEventListener('resize', remeasure);
+  watchScale();
   reportReady();
 }
 

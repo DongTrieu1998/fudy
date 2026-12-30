@@ -830,12 +830,14 @@ name = "fudy-p0-spike"
 version = "0.0.0"
 dependencies = [
  "enigo",
+ "gtk",
  "serde",
  "serde_json",
  "sysinfo",
  "tauri",
  "tauri-build",
  "tauri-plugin-global-shortcut",
+ "windows 0.62.2",
 ]
 
 [[package]]

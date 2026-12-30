@@ -9,6 +9,7 @@ use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindowBuilder};
 
 use crate::args::Approach;
+use crate::click_through;
 use crate::layout::{self, WorkArea};
 
 pub const NOTE_PREFIX: &str = "note-";
@@ -196,7 +197,14 @@ fn build(app: &AppHandle, plan: &Plan, focus: bool) -> tauri::Result<()> {
         .skip_taskbar(true)
         .always_on_top(true)
         .resizable(false)
+        // Win+Up still would, and Windows then hides the note at its next move:
+        // see `show_let_through`.
+        .maximizable(false)
+        .minimizable(false)
         .focused(focus)
+        // Shown only once it lets clicks through: it takes long enough to build
+        // the page's view for a click to hit a window that draws nothing yet.
+        .visible(false)
         .position(f64::from(x) / scale, f64::from(y) / scale)
         .inner_size(width, height)
         .build()?;
@@ -207,7 +215,7 @@ fn build(app: &AppHandle, plan: &Plan, focus: bool) -> tauri::Result<()> {
         (width * scale).round() as u32,
         (height * scale).round() as u32,
     ))?;
-    Ok(())
+    click_through::show_let_through(&window, focus)
 }
 
 pub fn is_note_window(label: &str) -> bool {

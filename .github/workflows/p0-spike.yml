@@ -28,7 +28,7 @@ jobs:
       - name: System packages
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev xvfb xauth
+          sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev xvfb xauth openbox xdotool
       - uses: actions/cache@v6
         with:
           path: |
@@ -58,6 +58,19 @@ jobs:
         with:
           name: fudy-p0-measure-linux
           path: spikes/p0/src-tauri/target/measure
+          retention-days: 7
+      - name: Click through
+        timeout-minutes: 5
+        # A window manager keeps the notes above the backdrop, as on a desktop.
+        run: |
+          xvfb-run -a -s '-screen 0 1280x800x24' dbus-run-session -- sh -c \
+            'openbox & sleep 1; target/release/fudy-p0-spike --click-test click-test'
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: fudy-p0-click-test-linux
+          path: spikes/p0/src-tauri/click-test/click-test.json
+          if-no-files-found: warn
           retention-days: 7
 
   macos:
@@ -110,6 +123,21 @@ jobs:
             if (-not $app.WaitForExit(60000)) { $app.Kill(); throw 'the app did not exit' }
             if ($app.ExitCode -ne 0) { exit $app.ExitCode }
           }
+      - name: Click through
+        timeout-minutes: 5
+        run: |
+          $app = Start-Process target/release/fudy-p0-spike.exe -ArgumentList "--click-test click-test" -PassThru
+          $null = $app.Handle
+          if (-not $app.WaitForExit(240000)) { $app.Kill($true); throw 'the click test did not finish' }
+          Get-Content click-test/click-test.json
+          exit $app.ExitCode
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: fudy-p0-click-test-windows
+          path: spikes/p0/src-tauri/click-test/click-test.json
+          if-no-files-found: warn
+          retention-days: 7
       - uses: actions/upload-artifact@v7
         with:
           name: fudy-p0-spike-windows

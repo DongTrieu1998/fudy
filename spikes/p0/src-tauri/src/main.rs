@@ -6,11 +6,14 @@ mod capture;
 mod capture_decoy;
 mod capture_stats;
 mod capture_test;
+mod click_test;
+mod click_through;
 mod layout;
 mod measure;
 mod procs;
 mod report;
 mod scene;
+mod shape;
 
 use std::collections::HashSet;
 use std::io::Write;
@@ -261,10 +264,17 @@ fn main() {
         std::process::exit(code);
     }
 
-    let args = match args::parse(std::env::args().skip(1)) {
-        Ok(args) => args,
-        Err(message) => fail(2, &message),
+    let parsed = match click_test::requested(std::env::args().skip(1)) {
+        Some(mode) => mode.map(|mode| {
+            let args = Args {
+                smoke: false,
+                scene: None,
+            };
+            (args, Some(mode))
+        }),
+        None => args::parse(std::env::args().skip(1)).map(|args| (args, None)),
     };
+    let (args, click_test) = parsed.unwrap_or_else(|message| fail(2, &message));
 
     let ui_loaded = Arc::new(AtomicBool::new(false));
     let smoke = args.smoke;
@@ -314,14 +324,20 @@ fn main() {
             capture::capture_focused,
             capture::capture_input,
             capture::capture_hide,
-            capture::capture_status
+            capture::capture_status,
+            click_through::set_note_shapes,
+            click_test::click_seen
         ])
         .setup(move |app| {
             // Normal use only: a hidden window would keep a --scene run alive.
-            if !args.smoke && args.scene.is_none() {
+            if !args.smoke && args.scene.is_none() && click_test.is_none() {
                 capture::install(app.handle());
             }
-            if let Err(message) = start(app.handle(), &args) {
+            let started = match click_test {
+                Some(mode) => click_test::start(app.handle(), mode),
+                None => start(app.handle(), &args),
+            };
+            if let Err(message) = started {
                 fail(1, &format!("cannot open the windows: {message}"));
             }
             Ok(())

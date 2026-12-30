@@ -12,6 +12,7 @@ cargo run                                           # mở cửa sổ điều kh
 cargo run --release -- --scene windows --notes 10   # cách A, không có cửa sổ điều khiển
 cargo run --release -- --scene overlay --notes 10   # cách B
 cargo run --release -- --smoke                      # tự thoát khi giao diện đã hiện
+cargo run --release -- --click-test out              # tự thử bấm xuyên
 cargo test
 ```
 
@@ -26,9 +27,25 @@ Hai cách dùng chung HTML, CSS, JS và chung cách xếp chỗ. `--notes` nhậ
 
 Esc chỉ có tác dụng khi note đang nhận phím đã tải xong. Trên Linux không GPU, với 30 note ở cách A, việc này có thể mất khoảng 20 s; cần kiểm tra lại trên Windows.
 
-**Lưu ý với cách B:** chưa có bấm xuyên, nên lớp phủ **chặn mọi cú bấm xuống desktop** cho đến khi đóng note. Lỡ không thấy note nào: bấm vào màn hình một lần rồi nhấn Esc.
+Khi mở note từ cửa sổ điều khiển, cửa sổ này được đưa lên trên note ở cả hai cách. Bấm vào note thì note (ở cách B là cả lớp phủ) có thể che lại nó; khi ấy nhấn Esc để đóng.
 
-Khi mở note từ cửa sổ điều khiển, cửa sổ này được đưa lên trên note ở cả hai cách. Bấm vào note hay lớp phủ thì note hoặc lớp phủ đó có thể che lại nó; khi ấy nhấn Esc để đóng.
+## Bấm xuyên
+
+Ở cả hai cách, chỉ tờ giấy nhận chuột. Bấm vào vùng bóng, góc cong trong suốt hay khoảng trống giữa các note thì trúng cửa sổ bên dưới. Giao diện lấy đúng đường viền giấy đã vẽ (`ui/scene.js`) gửi cho Rust, nên hai nơi không lệch nhau. Cửa sổ vừa mở, chưa gửi đường viền, thì không chặn chuột ở đâu cả (trừ macOS). Ở cách B, trong lúc đang kéo một note thì cả lớp phủ nhận chuột, tới khi đường viền mới đến nơi sau lúc thả; nhờ vậy cú bấm ngay sau khi thả không rơi xuống cửa sổ bên dưới.
+
+**Lấy lại phím để nhấn Esc:** bấm xuống cửa sổ bên dưới thì phím đi theo cửa sổ đó. Bấm vào một tờ giấy rồi nhấn Esc, hoặc dùng "Đóng note" ở cửa sổ điều khiển.
+
+| Hệ      | Cách làm                                                                                                                                                                                                   |
+| ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Linux   | Đặt vùng nhận chuột (input shape) cho cửa sổ; chỉ đặt lại khi mở, kéo xong hoặc đổi cỡ                                                                                                                     |
+| Windows | Hook chuột mức thấp (`WH_MOUSE_LL`, luồng riêng) bật tắt `WS_EX_TRANSPARENT` trên cửa sổ luôn có `WS_EX_LAYERED`, khi con trỏ qua mép giấy. Đang giữ nút chuột thì không đổi. Máy nghỉ thì hook không chạy |
+| macOS   | Chưa làm: cả cửa sổ vẫn nhận chuột, lớp phủ B vẫn chặn desktop (bấm vào màn hình một lần rồi nhấn Esc để đóng)                                                                                             |
+
+**Tự thử:** `--click-test <thư mục ra>` mở một cửa sổ nền (tiến trình thứ hai) rồi bấm giả lập vào giữa giấy, vùng bóng, góc cong, khoảng trống, ở cả hai cách, và ghi cửa sổ thật sự nhận vào `click-test.json`. Mã thoát khác 0 nếu có điểm sai hoặc không thử được. Windows dùng `SendInput`; Linux X11 cần `xdotool`; macOS không thử được. Không chạm chuột trong lúc chạy.
+
+**Phải thử trên máy thật:** tỉ lệ 150%, 200%, tọa độ âm và hai màn hình khác tỉ lệ trên Windows mới chỉ có unit test (Linux đã chạy tỉ lệ 200% trên màn hình ảo). Trên Windows còn phải xem: note có mất hình hay nháy không; cảm ứng và bút (cú chạm không rê chuột trước); cửa sổ chạy quyền quản trị.
+
+**Khi app bị treo:** trên Windows, chuột cả máy có thể giật nhẹ lúc con trỏ qua mép giấy (mỗi lần chờ tối đa 50 ms, rồi nghỉ 500 ms mới hỏi lại), và note chưa đổi trạng thái cho đến lần di hoặc nhấn chuột sau khi app trả lời lại.
 
 Nếu một cửa sổ note không vẽ được, app đóng mọi note, ghi lỗi ra stderr và báo ở cửa sổ điều khiển; chạy bằng `--scene` thì thoát với mã 1.
 
@@ -37,11 +54,13 @@ Nếu một cửa sổ note không vẽ được, app đóng mọi note, ghi l�
 **Giới hạn:**
 
 - Cách B chưa kéo được note sang màn hình khác (note dừng ở mép); cách A kéo được.
+- Cách B: lớp phủ không đổi cỡ khi đổi độ phân giải lúc đang mở; đóng rồi mở lại note.
 - Cỡ chữ hệ thống 150% làm cách A cắt nội dung cửa sổ, cách B tràn mép phải màn hình. Phải đo ở E-02.
 - Cách A: khi các note đè nhau, thứ tự chồng không cố định.
 - Cách A: đóng giữa lúc đang mở mất 2 đến 5 giây trên máy không GPU.
 - Cách A: app tự dời cửa sổ theo con trỏ, không dùng lệnh kéo của hệ điều hành, nên không có các tiện ích đi kèm lệnh đó (ví dụ hít vào cạnh màn hình). Kéo giữa hai màn hình khác tỉ lệ trên Windows, note có thể nhấp nháy hoặc lệch khỏi con trỏ ở ranh giới; độ mượt khi kéo cũng phải thử trên máy thật.
 - Cách A: rê chuột tiếp trong vài mili giây sau khi thả thì note dừng lệch theo, đo được 10 đến 20 px. Kéo được note ra gần hết màn hình, chỉ còn vài px; bản thật phải giữ lại một phần.
+- Linux chỉnh riêng cỡ chữ (ví dụ `GDK_DPI_SCALE=1.5`): bấm xuyên vẫn theo đúng giấy đã vẽ, nhưng `--click-test` báo sai ở cách A và B vì note to hơn chỗ đã xếp.
 - Linux không bật compositor thì vùng trong suốt hiện màu đen, với cách B là che cả màn hình.
 - Wayland không cho app đọc vị trí con trỏ hay đặt vị trí cửa sổ, nên cách A không kéo được note và cách xếp chỗ của A có thể không đúng.
 
@@ -66,7 +85,7 @@ Lệnh ghi `report.md` (bảng A so với B, đối chiếu chỉ tiêu ở [tà
 - Đóng một note giữa lúc đo thì lần đó tính là hỏng. Dừng phép đo giữa chừng thì báo cáo ghi "CHƯA ĐO XONG" và không kết luận gì.
 - Đo lại vào cùng thư mục thì báo cáo đã xong của lần trước được đổi tên thành `report-truoc`, chỉ giữ một lần gần nhất.
 - Lúc đo không có ô ghi nhanh; app thật giữ sẵn ô này nên tốn thêm RAM.
-- RAM trên Windows có hai số, chưa chốt chỉ tiêu dùng số nào: private bytes (qua crate `sysinfo`) và private working set, số Task Manager hiện (đọc `Win32_PerfRawData_PerfProc_Process` bằng PowerShell). Spike không cần `unsafe`.
+- RAM trên Windows có hai số, chưa chốt chỉ tiêu dùng số nào: private bytes (qua crate `sysinfo`) và private working set, số Task Manager hiện (đọc `Win32_PerfRawData_PerfProc_Process` bằng PowerShell). Phép đo không cần `unsafe`.
 - macOS chỉ đo được thời gian mở: tiến trình của WKWebView không phải con của app.
 - Bản release trên Windows không in gì ra cửa sổ lệnh; chờ nó thoát bằng `Start-Process -Wait` rồi mở `report.md`.
 
@@ -109,11 +128,11 @@ Mã thoát: 0 khi đo được, **kể cả khi "không đạt" vì chậm** (xe
 
 ## Khác biệt giữa ba hệ
 
-| Điểm             | Windows                                                                     | macOS                            | Linux                                           |
-| ---------------- | --------------------------------------------------------------------------- | -------------------------------- | ----------------------------------------------- |
-| Webview          | WebView2, máy phải có sẵn runtime                                           | WKWebView của hệ điều hành       | WebKitGTK 4.1, cài thêm gói hệ thống            |
-| Biểu tượng       | `icons/icon.ico` nhúng vào file `.exe`                                      | Chưa có, vì chưa đóng gói `.app` | `icons/icon.png`                                |
-| Chạy `--smoke`   | Bản release là app đồ họa, shell phải chờ nó thoát                          | Chạy thẳng                       | Cần màn hình, CI dùng `xvfb-run`                |
-| Kiểm tra trên CI | clippy, test, build, mở cửa sổ, tải lên file chạy, đo rút gọn, đo ghi nhanh | build, mở cửa sổ                 | fmt, clippy, test, build, mở cửa sổ, đo rút gọn |
+| Điểm             | Windows                                                                                       | macOS                            | Linux                                                             |
+| ---------------- | --------------------------------------------------------------------------------------------- | -------------------------------- | ----------------------------------------------------------------- |
+| Webview          | WebView2, máy phải có sẵn runtime                                                             | WKWebView của hệ điều hành       | WebKitGTK 4.1, cài thêm gói hệ thống                              |
+| Biểu tượng       | `icons/icon.ico` nhúng vào file `.exe`                                                        | Chưa có, vì chưa đóng gói `.app` | `icons/icon.png`                                                  |
+| Chạy `--smoke`   | Bản release là app đồ họa, shell phải chờ nó thoát                                            | Chạy thẳng                       | Cần màn hình, CI dùng `xvfb-run`                                  |
+| Kiểm tra trên CI | clippy, test, build, mở cửa sổ, tự thử bấm xuyên, tải lên file chạy, đo rút gọn, đo ghi nhanh | build, mở cửa sổ                 | fmt, clippy, test, build, mở cửa sổ, đo rút gọn, tự thử bấm xuyên |
 
 Bản release trên Windows không in được thông báo lỗi ra cửa sổ lệnh; dựa vào mã thoát.
