@@ -1,0 +1,15 @@
+:root {
+  color-scheme: light dark;
+  font:
+    15px/1.55 system-ui,
+    sans-serif;
+}
+
+body {
+  margin: 0;
+  padding: 24px;
+}
+
+h1 {
+  font-size: 20px;
+}

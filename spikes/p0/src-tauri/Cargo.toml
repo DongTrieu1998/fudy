@@ -1,0 +1,21 @@
+[package]
+name = "fudy-p0-spike"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+# There is no dev server, so the UI is always embedded in the binary.
+tauri = { version = "2.13", features = ["custom-protocol"] }
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+expect_used = "deny"
+panic = "deny"
+unwrap_used = "deny"

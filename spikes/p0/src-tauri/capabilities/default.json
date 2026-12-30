@@ -1,0 +1,6 @@
+{
+  "identifier": "default",
+  "description": "The control window needs no core or plugin permission, only the app's own command.",
+  "windows": ["main"],
+  "permissions": []
+}

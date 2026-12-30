@@ -9,3 +9,4 @@ Thumbs.db
 *.pem
 *.key
 lefthook-local.yml
+spikes/p0/src-tauri/gen/

@@ -5,3 +5,5 @@ package-lock.json
 LICENSE
 # Frozen design reference, kept exactly as it was reviewed.
 design/prototype
+# Written by tauri-build on every build.
+spikes/p0/src-tauri/gen
