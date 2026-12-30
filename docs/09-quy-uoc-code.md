@@ -142,6 +142,22 @@ git push origin HEAD:main         # chỉ thành công khi là fast-forward
 
 Không bao giờ force push lên `main`.
 
+## Đổi thiết kế hoặc đặc tả
+
+Tạo thẻ Trello trước, rồi khi làm thẻ thì cập nhật đúng nơi giữ nội dung đó:
+
+| Thay đổi                                      | Cập nhật ở                                         |
+| --------------------------------------------- | -------------------------------------------------- |
+| Hình ảnh, bố cục, component, màu, chữ         | Penpot, và giá trị tương ứng ở tài liệu 04         |
+| Chuyển động, phím tắt, quy tắc tiếp cận       | Tài liệu 04                                        |
+| Hành vi, trường hợp biên, tiêu chí nghiệm thu | Tài liệu 03                                        |
+| Phạm vi, thứ tự phase                         | Tài liệu 02                                        |
+| Công nghệ, kiến trúc                          | Tài liệu 05 đến 08, thêm ADR nếu là quyết định lớn |
+
+- Thẻ ghi rõ: đổi gì, vì sao, những nơi phải cập nhật. Thẻ chỉ xong khi mọi nơi đã khớp nhau.
+- Cập nhật thiết kế và đặc tả trước, code theo sau. Phần code lớn thì tách thẻ riêng, có link về thẻ thiết kế.
+- Không sửa thẳng code cho khác thiết kế. Thấy thiết kế chưa ổn thì tạo thẻ.
+
 ## Test khám phá
 
 Chạy sau khi test tự động đã xanh, cho mọi thay đổi người dùng nhìn thấy hoặc bấm được. Thay đổi chỉ có tài liệu, cấu hình thì bỏ qua.

@@ -29,6 +29,7 @@ Nguồn tham chiếu chính cho mọi quyết định về Fudy. Code và tài l
 
 ## Khi sửa tài liệu
 
+- Mọi thay đổi về thiết kế hoặc đặc tả đều có thẻ Trello trước. Sửa ở đâu xem [bảng này](09-quy-uoc-code.md#đổi-thiết-kế-hoặc-đặc-tả).
 - Thêm chức năng: viết đặc tả ở 03 theo mẫu có sẵn, rồi thêm mã vào đúng phase ở 02.
 - Đổi quyết định lớn: thêm ADR mới.
 - Chạy `npm run docs:check` để bắt link hỏng và mã không khớp. Lệnh này cũng chạy khi push.

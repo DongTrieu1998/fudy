@@ -17,7 +17,7 @@ Bản 1.0 dành cho Windows, sau đó đến macOS và Linux.
 
 ## Xem thử giao diện
 
-Tải repo rồi mở [`design/prototype/index.html`](design/prototype/index.html) bằng trình duyệt. Đây là bản mẫu để chốt giao diện, không phải app thật.
+Tải repo rồi mở [`design/prototype/index.html`](design/prototype/index.html) bằng trình duyệt. Đây là bản mẫu ban đầu để xem chuyển động, không phải app thật. Thiết kế hiện hành nằm trên Penpot.
 
 ## Tài liệu
 

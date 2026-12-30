@@ -4,7 +4,7 @@
 
 - Mã `F-NHÓM-số` cố định vĩnh viễn. Bỏ chức năng thì ghi "đã bỏ", không dùng lại mã.
 - Tiêu chí nghiệm thu đánh số A1, A2… Test và commit trỏ về tiêu chí theo dạng `F-NOTE-03/A2`.
-- Hành vi ở đây thắng [bản mẫu](../design/prototype/index.html) nếu hai bên khác nhau. Các chỗ khác được liệt kê ở [cuối tài liệu](#khác-biệt-so-với-bản-mẫu).
+- Hành vi ở đây thắng Penpot và [bản mẫu](../design/prototype/index.html) nếu khác nhau. Các chỗ khác được liệt kê ở [cuối tài liệu](#khác-biệt-so-với-bản-mẫu).
 
 ## Note
 

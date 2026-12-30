@@ -1,6 +1,9 @@
 # 04. Thiết kế giao diện
 
-Tài liệu gốc để nhìn là [bản mẫu](../design/prototype/index.html), mở bằng trình duyệt. Tài liệu này ghi lại các giá trị và quy tắc rút ra từ đó.
+**Bản chuẩn về hình ảnh là file `Fudy` trên [Penpot](https://design.penpot.app/?screen=workspace&team-id=af0d4999-2a12-80e9-8009-2c7ac2dbb27f&file-id=af0d4999-2a12-80e9-8009-2c7be3feaeb4)**, gồm component và các màn hình sáng, tối. File chỉ mở được khi chủ dự án cấp quyền. Tài liệu này ghi các giá trị và quy tắc mà hình không nói hết: chuyển động, trạng thái, phím tắt, tiếp cận.
+
+- Giá trị ở đây và ở Penpot lệch nhau là lỗi, phải sửa cho khớp trong cùng một thẻ.
+- [Bản mẫu](../design/prototype/index.html) là bản chạy thử ban đầu, giữ lại để xem chuyển động và công thức vẽ giấy. Bản mẫu không được cập nhật nữa.
 
 ## Tinh thần
 

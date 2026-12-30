@@ -33,4 +33,5 @@ Có ticket → code xong → review → đạt mới push và mở pull request 
 - Tiêu chí nghiệm thu là định nghĩa của "xong". Test ghi mã dạng `F-NOTE-03/A1`.
 - Đổi hành vi thì sửa tài liệu trong cùng thay đổi. Chạy `npm run verify` trước khi báo xong.
 - Không ghi nội dung note vào log. Không đưa khóa, token hay thông tin cá nhân vào repo.
-- `design/prototype/` là bản tham chiếu đã chốt, không sửa nếu không được yêu cầu.
+- Bản chuẩn về hình ảnh là file `Fudy` trên Penpot. `design/prototype/` chỉ để tham khảo, không cập nhật nữa.
+- Thiết kế hoặc đặc tả thay đổi thì tạo thẻ Trello trước, rồi cập nhật đúng nơi theo bảng "Đổi thiết kế hoặc đặc tả" trong tài liệu 09.
