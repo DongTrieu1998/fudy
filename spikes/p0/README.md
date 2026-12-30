@@ -1,6 +1,6 @@
 # Thử rủi ro P0
 
-Code thử nghiệm, sẽ bỏ đi sau P0. Hiện có khung app chạy được trên Windows, macOS, Linux (E-06) và hai cách dựng note nổi để so sánh ([lộ trình](../../docs/02-lo-trinh.md#p0-thử-rủi-ro)). Chưa có phép đo nào.
+Code thử nghiệm, sẽ bỏ đi sau P0. Hiện có khung app chạy được trên Windows, macOS, Linux (E-06) và hai cách dựng note nổi để so sánh ([lộ trình](../../docs/02-lo-trinh.md#p0-thử-rủi-ro)). Phép đo đã có: độ trễ ghi nhanh (E-03).
 
 ## Cách chạy
 
@@ -48,6 +48,43 @@ Nếu một cửa sổ note không vẽ được, app đóng mọi note, ghi l�
 `--smoke` thoát với mã 0 khi mọi cửa sổ đã vẽ xong những gì nó chứa. Quá 30 giây thì thoát với mã 1. Tham số sai, kể cả số note ngoài 1 đến 30, thoát với mã 2. Linux không có màn hình thì thoát với mã 101; khi đó chạy qua `xvfb-run -a dbus-run-session --`. Thiếu `dbus-run-session`, GTK có thể đứng chờ dịch vụ `xdg-desktop-portal` hơn 30 giây trước khi mở cửa sổ.
 
 Giao diện là HTML, CSS, JS tĩnh trong `ui/`, được nhúng vào file chạy lúc build. Kiểu giấy lấy từ [bản mẫu](../../design/prototype/index.html); `ui/grain.png` là vân nhám do đoạn vẽ của bản mẫu tạo ra, thu về 420 px.
+
+## Ghi nhanh và độ trễ (E-03)
+
+Mở app không tham số thì `Ctrl+Alt+N` mở ô ghi nhanh từ mọi ứng dụng, Esc ẩn ô. Ô được tạo sẵn và ẩn. Phím tắt đã bị app khác giữ thì cửa sổ điều khiển báo. Ô chưa lưu gì.
+
+```bash
+cargo run --release -- --capture-test <thư mục ra>   # ghi capture.json, khoảng nửa phút
+```
+
+Lệnh đo mở thêm một tiến trình đóng vai app khác (chính file chạy với `--capture-decoy`). Trong lúc đo đừng đụng chuột, bàn phím. Mỗi lần trong 50 lần:
+
+1. App kia gõ một phím thử và phải tự nhận được nó, để chắc nó đang giữ bàn phím.
+2. App kia nhấn `Ctrl+Alt+N`, **nhả cả ba phím**, rồi gõ chữ `a`, nghỉ 5 ms giữa hai chữ, không đợi tin gì từ ô. Nhịp đo được thực tế ghi ở `letterIntervalMs`.
+3. Trước đó ô phải đang ẩn và đã cạn chữ cũ: trang của ô trả lời một lượt ping rồi im 200 ms. Chữ chỉ được tính khi phím tắt của chính lần này đã tới.
+4. Số đo là từ ngay trước lệnh nhấn đến khi sự kiện `input` đầu tiên của ô tới được Rust.
+
+Cách này tránh hai sai số: chữ gửi sớm chỉ rơi vào app kia (đếm ở `lettersElsewhere`) và chữ sau vẫn đến; không phải đợi ô báo đã nhận tiêu điểm rồi mới gửi. Số đo dùng một đồng hồ (`Instant` của tiến trình chính), **gồm cả** đường ống tới app kia, độ trễ từ webview sang Rust và tối đa một nhịp gõ, nên hơi xấu hơn thực tế. `chordSentMs` (app kia báo đã gửi xong tổ hợp, để tách trễ của phép đo khỏi trễ của ô), `hotkeyMs` (phím tắt tới Rust) và `focusMs` (ô nhận tiêu điểm) để tham khảo.
+
+**Kiểm tra chức năng** (ghi ở `checks`), sau 50 lần đo, mỗi loại 3 lượt, ô đã từng đóng bằng Esc: mở lại rồi gõ 3 chữ thì ô phải đủ cả 3 (`typed-after-reopening`); mở rồi Esc ngay thì một lần Esc phải đóng (`one-esc-closes`). Chỉ có kết quả đúng hay sai rời khỏi trang, nội dung ô thì không. Hỏng một lượt là "không đạt" và mã thoát 1, vì đây là lỗi chức năng chứ không phải máy chậm.
+
+**Lần trượt:** quá 2 giây ô không nhận được chữ (`timeout`), hoặc trong nửa sau của 100 ms kể từ chữ đầu, ô không nhận thêm chữ hay app kia lại nhận chữ (`focus-lost`), hoặc ô không cạn được chữ cũ trong 10 giây (`not-drained`), hay không ẩn được (`box-visible`). Lần trượt được tính là chậm hơn mọi lần đo được; phân vị (lấy theo hạng gần nhất) hay max rơi vào lần trượt thì ghi `null`. **Đạt** khi ít nhất 95% số lần, kể cả lần trượt, dưới 150 ms.
+
+Mã thoát: 0 khi đo được, **kể cả khi "không đạt" vì chậm** (xem `summary.verdict`), để máy ảo chậm trên CI không làm đỏ; 1 khi không đo được hoặc đo không đủ 50 lần (không lấy được phím tắt, app kia không giữ được bàn phím, quá 300 giây, không lần nào ô nhận được chữ, không ghi được file) hoặc khi kiểm tra chức năng hỏng; khi đo không đủ, `capture.json` vẫn giữ các lần đã đo, `complete` là `false` và `verdict` là "chưa đủ"; 2 khi sai tham số.
+
+**Cần thử tay trên Windows:** mở app, mở 10 note, chuyển sang Notepad, nhấn `Ctrl+Alt+N`, nhấn Esc rồi gõ tiếp: chữ phải vào Notepad.
+
+**Giới hạn:**
+
+- Chưa chốt: bấm ra ngoài thì ô vẫn hiện nhưng mất bàn phím (nhấn lại phím tắt để lấy lại).
+- Chưa chốt: mở note khi ô đang hiện thì ô có thể bị che.
+- Chưa chốt: tắt bản app đang giữ phím tắt thì bản còn lại không tự lấy lại.
+- Số đo trên CI hay máy ảo không thay cho máy Windows thật.
+- Ô được mở lại sau vài trăm ms, chưa đo lần mở sau khi máy để yên lâu (webview bị giảm tốc hay đẩy ra khỏi RAM).
+- App kia không chạy quyền quản trị. Windows có thể chặn hoặc đổi hành vi khi app đang ở trên cùng chạy quyền cao hơn.
+- Linux: thư viện phím tắt đọc sự kiện mỗi 50 ms, nên số đo cộng thêm 0 đến 50 ms. Chỉ chạy trên X11; Wayland thuần thì phím tắt không chạy và app không báo được.
+- macOS: chưa thử. Ẩn ô không trả bàn phím về app trước, và lệnh đo cần quyền Accessibility.
+- `Ctrl+Alt` trùng AltGr trên một số bàn phím châu Âu.
 
 ## Khác biệt giữa ba hệ
 

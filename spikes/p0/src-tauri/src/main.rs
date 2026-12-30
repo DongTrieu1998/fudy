@@ -2,6 +2,10 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod args;
+mod capture;
+mod capture_decoy;
+mod capture_stats;
+mod capture_test;
 mod layout;
 mod scene;
 
@@ -238,7 +242,15 @@ fn fail(code: i32, message: &str) -> ! {
     std::process::exit(code);
 }
 
+/// One place only: the macro cannot be expanded twice on macOS.
+fn context() -> tauri::Context {
+    tauri::generate_context!()
+}
+
 fn main() {
+    if let Some(code) = capture_test::run_if_requested(std::env::args().skip(1)) {
+        std::process::exit(code);
+    }
     let args = match args::parse(std::env::args().skip(1)) {
         Ok(args) => args,
         Err(message) => fail(2, &message),
@@ -278,6 +290,7 @@ fn main() {
             ui_loaded: Arc::clone(&ui_loaded),
         })
         .manage(Scene::default())
+        .manage(capture::Capture::default())
         .invoke_handler(tauri::generate_handler![
             ui_ready,
             ui_failed,
@@ -285,15 +298,24 @@ fn main() {
             move_note,
             watch_notes,
             open_notes,
-            close_notes
+            close_notes,
+            capture::capture_loaded,
+            capture::capture_focused,
+            capture::capture_input,
+            capture::capture_hide,
+            capture::capture_status
         ])
         .setup(move |app| {
+            // Normal use only: a hidden window would keep a --scene run alive.
+            if !args.smoke && args.scene.is_none() {
+                capture::install(app.handle());
+            }
             if let Err(message) = start(app.handle(), &args) {
                 fail(1, &format!("cannot open the windows: {message}"));
             }
             Ok(())
         })
-        .build(tauri::generate_context!());
+        .build(context());
     let app = match app {
         Ok(app) => app,
         Err(error) => fail(1, &format!("cannot start the app: {error}")),

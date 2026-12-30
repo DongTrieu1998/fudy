@@ -107,3 +107,21 @@ jobs:
           path: spikes/p0/src-tauri/target/release/fudy-p0-spike.exe
           if-no-files-found: error
           retention-days: 7
+      # Passes when the latency could be measured; the verdict is in capture.json. The numbers of
+      # a runner are not those of a real machine.
+      - name: Quick capture latency
+        timeout-minutes: 6
+        run: |
+          $app = Start-Process target/release/fudy-p0-spike.exe -ArgumentList '--capture-test capture' -PassThru `
+            -RedirectStandardOutput capture.out -RedirectStandardError capture.err
+          $null = $app.Handle
+          if (-not $app.WaitForExit(330000)) { $app.Kill(); throw 'the test did not exit' }
+          Get-Content capture.out, capture.err
+          exit $app.ExitCode
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: fudy-p0-capture-windows
+          path: spikes/p0/src-tauri/capture/capture.json
+          if-no-files-found: warn
+          retention-days: 7
