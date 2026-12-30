@@ -15,7 +15,7 @@ Công cụ làm được thì để công cụ làm. Tài liệu này ghi nhữn
 - **Tên nói rõ ý nghĩa**, không viết tắt trừ từ ai cũng biết (`id`, `url`). Tên theo thuật ngữ ở [01](01-san-pham.md#thuật-ngữ): `pin`, `collapse`, `takeDown`, `archive`, `trash`.
 - **Hàm làm một việc.** Hàm có hậu quả thì tên là động từ; hàm trả đúng sai bắt đầu bằng `is`, `has`, `can`.
 - **Comment giải thích vì sao**, không kể lại code làm gì. Cách xử lý lạ phải kèm lý do hoặc đường dẫn.
-- **Không để code chết**, không comment bỏ code. `TODO` phải kèm mã thẻ Trello: `TODO(aPKHyDUF): …`.
+- **Không để code chết**, không comment bỏ code. `TODO` phải kèm mã thẻ Trello: `TODO(FUDY-16): …`.
 - **Lỗi không được nuốt im lặng.** Xử lý được thì xử lý, không thì trả lên trên kèm ngữ cảnh.
 - **Không ghi nội dung note** vào log, thông báo lỗi hay dữ liệu test lấy từ máy thật.
 - **Thêm thư viện** phải có lý do trong mô tả pull request: đang được bảo trì, giấy phép hợp với MIT, và không tự viết được trong vài chục dòng.
@@ -73,23 +73,34 @@ Khi dự án nhận đóng góp từ bên ngoài, người đóng góp đứng t
 feat(note): snap notes to screen edges
 
 Keep a 28 px threshold so notes near an edge line up without
-fighting deliberate placement.
+fighting deliberate placement. Covers F-NOTE-03.
 
-Refs: F-NOTE-03
+Done FUDY-16
 ```
 
 - Loại: `feat`, `fix`, `docs`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `style`, `revert`.
 - Phạm vi: tên crate bỏ tiền tố hoặc tên chức năng, chữ thường: `note`, `store`, `mcp`, `capture`.
 - Dòng đầu tối đa 72 ký tự, dạng mệnh lệnh, không chấm cuối.
+- **Dòng cuối là mã thẻ Trello:** `Done FUDY-16` nếu commit làm xong thẻ, `Ref FUDY-16` nếu chưa xong. Mã phải trùng với mã trong tên nhánh.
+- Thẻ đơn giản chỉ cần dòng đầu và dòng cuối. Thẻ phức tạp thì thêm phần mô tả ở giữa: vì sao làm vậy, có gì cần lưu ý.
 - Phá vỡ tương thích: thêm `!` sau loại, giải thích trong thân bằng `BREAKING CHANGE:`.
 - Mỗi commit một ý, build được.
 
 ## Nhánh và pull request
 
-- `main` luôn ở trạng thái phát hành được. Nhánh ngắn ngày: `feat/note-snapping`, `fix/…`, `docs/…`.
+- `main` luôn ở trạng thái phát hành được. Mọi việc làm trên nhánh ngắn ngày.
+- Tên nhánh là `<loại>-<mã thẻ>-<tên ngắn>`, chữ thường, tiếng Anh, nối bằng gạch ngang:
+
+  | Loại    | Dùng cho                       | Ví dụ                   |
+  | ------- | ------------------------------ | ----------------------- |
+  | `task-` | Task kỹ thuật                  | `task-16-note-scenes`   |
+  | `feat-` | Chức năng người dùng thấy được | `feat-31-edge-snapping` |
+  | `fix-`  | Sửa lỗi                        | `fix-42-lost-reminder`  |
+  | `docs-` | Chỉ sửa tài liệu               | `docs-50-mcp-guide`     |
+
 - Tiêu đề pull request theo định dạng commit và trùng với dòng đầu của commit sẽ gộp.
 - Mô tả nêu: làm gì, vì sao, thử thế nào, mã chức năng. Đổi giao diện thì kèm ảnh.
-- Nếu gộp bằng nút trên GitHub: chọn squash và xóa mọi dòng đồng tác giả GitHub tự thêm.
+- Nếu gộp bằng nút trên GitHub: chọn squash, xóa mọi dòng đồng tác giả GitHub tự thêm và giữ dòng cuối `Done FUDY-<số>`.
 
 ## Quy trình từ code đến `main`
 
@@ -112,6 +123,7 @@ Thay đổi chỉ có tài liệu, hoặc dưới 10 dòng và không đụng lo
 **Theo dõi trên Trello**
 
 - Board `Fudy` là nơi theo dõi duy nhất. Không tạo việc song song trên GitHub Issues.
+- Tên thẻ bắt đầu bằng mã: `FUDY-16 [Task] Dựng note theo hai cách`. Số là số Trello tự đánh, nằm trong link thẻ (`trello.com/c/rzc2oPkI/16-…`), nên chỉ biết sau khi tạo: tạo thẻ xong thì thêm mã vào tên ngay.
 - **Story** nói kết quả người dùng cần, có checklist tiêu chí. **Task** là việc cụ thể, có link về story.
 - Khi một phase bắt đầu thì tách đủ story và task của phase đó. Phase chưa tới chỉ có một thẻ ở Backlog.
 - Thẻ đi theo cột: Backlog → Todo → Doing → Review → Testing → Done. Cột "Chờ bạn" là đang chờ chủ dự án. Chuyển thẻ ngay khi chuyển bước.
@@ -159,11 +171,11 @@ Chạy sau khi test tự động đã xanh, cho mọi thay đổi người dùng
 
 Cài tự động khi chạy `npm install`, cấu hình ở [`lefthook.yml`](../lefthook.yml).
 
-| Lúc        | Chạy                                                                   | Khi hỏng             |
-| ---------- | ---------------------------------------------------------------------- | -------------------- |
-| pre-commit | Prettier và `rustfmt` sửa file đang commit, rồi tự thêm lại vào commit | Dừng nếu cú pháp sai |
-| commit-msg | Định dạng commit, không có đồng tác giả                                | Chặn commit          |
-| pre-push   | Định dạng toàn repo, tài liệu, các commit sắp đẩy                      | Chặn push            |
+| Lúc        | Chạy                                                                          | Khi hỏng             |
+| ---------- | ----------------------------------------------------------------------------- | -------------------- |
+| pre-commit | Prettier và `rustfmt` sửa file đang commit, rồi tự thêm lại vào commit        | Dừng nếu cú pháp sai |
+| commit-msg | Tên nhánh, định dạng commit, mã thẻ ở dòng cuối, không có đồng tác giả        | Chặn commit          |
+| pre-push   | Định dạng toàn repo, tài liệu, test của script, tên nhánh, các commit sắp đẩy | Chặn push            |
 
 **Thêm vào pre-push khi có code ở P0:** ESLint, kiểm tra kiểu TypeScript, `clippy`, test. Chạy song song, mục tiêu dưới 2 phút khi đã có cache. Vượt mức này thì chỉ chạy test của phần bị ảnh hưởng.
 

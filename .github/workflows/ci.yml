@@ -26,7 +26,7 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       - run: npm run verify
-      - name: Commit messages and pull request title
+      - name: Branch name, commit messages and pull request title
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}

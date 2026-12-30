@@ -13,7 +13,7 @@ pre-commit:
 
 commit-msg:
   jobs:
-    - name: commit message
+    - name: branch and commit message
       run: node scripts/check-commit.mjs --file {1}
 
 pre-push:
@@ -23,5 +23,7 @@ pre-push:
       run: npm run --silent format:check
     - name: docs
       run: npm run --silent docs:check
-    - name: commits
+    - name: script tests
+      run: npm test --silent
+    - name: branch and commits
       run: node scripts/check-commit.mjs --range origin/main..HEAD
