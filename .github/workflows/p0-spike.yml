@@ -50,6 +50,15 @@ jobs:
             echo "smoke $scene"
             xvfb-run -a dbus-run-session -- target/release/fudy-p0-spike --smoke $scene
           done
+      - name: Measure (quick)
+        timeout-minutes: 11
+        run: xvfb-run -a dbus-run-session -- target/release/fudy-p0-spike --measure target/measure --quick
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: fudy-p0-measure-linux
+          path: spikes/p0/src-tauri/target/measure
+          retention-days: 7
 
   macos:
     runs-on: macos-latest
@@ -75,7 +84,7 @@ jobs:
 
   windows:
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
       - uses: actions/cache@v6
@@ -107,9 +116,24 @@ jobs:
           path: spikes/p0/src-tauri/target/release/fudy-p0-spike.exe
           if-no-files-found: error
           retention-days: 7
+      - name: Measure (quick)
+        timeout-minutes: 12
+        run: |
+          $app = Start-Process target/release/fudy-p0-spike.exe -ArgumentList '--measure target/measure --quick' -PassThru
+          $null = $app.Handle
+          if (-not $app.WaitForExit(660000)) { $app.Kill(); throw 'the measurement did not finish' }
+          if (Test-Path target/measure/report.md) { Get-Content -Encoding utf8 target/measure/report.md }
+          exit $app.ExitCode
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: fudy-p0-measure-windows
+          path: spikes/p0/src-tauri/target/measure
+          retention-days: 7
       # Passes when the latency could be measured; the verdict is in capture.json. The numbers of
       # a runner are not those of a real machine.
       - name: Quick capture latency
+        if: ${{ !cancelled() }}
         timeout-minutes: 6
         run: |
           $app = Start-Process target/release/fudy-p0-spike.exe -ArgumentList '--capture-test capture' -PassThru `

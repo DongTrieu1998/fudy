@@ -1,6 +1,6 @@
 # Thử rủi ro P0
 
-Code thử nghiệm, sẽ bỏ đi sau P0. Hiện có khung app chạy được trên Windows, macOS, Linux (E-06) và hai cách dựng note nổi để so sánh ([lộ trình](../../docs/02-lo-trinh.md#p0-thử-rủi-ro)). Phép đo đã có: độ trễ ghi nhanh (E-03).
+Code thử nghiệm, sẽ bỏ đi sau P0. Hiện có khung app chạy được trên Windows, macOS, Linux (E-06) và hai cách dựng note nổi để so sánh ([lộ trình](../../docs/02-lo-trinh.md#p0-thử-rủi-ro)). Phép đo đã có: [RAM, CPU, thời gian mở](#đo-hai-cách) (E-01) và [độ trễ ghi nhanh](#ghi-nhanh-và-độ-trễ-e-03) (E-03); chưa có số đo trên máy thật.
 
 ## Cách chạy
 
@@ -49,6 +49,27 @@ Nếu một cửa sổ note không vẽ được, app đóng mọi note, ghi l�
 
 Giao diện là HTML, CSS, JS tĩnh trong `ui/`, được nhúng vào file chạy lúc build. Kiểu giấy lấy từ [bản mẫu](../../design/prototype/index.html); `ui/grain.png` là vân nhám do đoạn vẽ của bản mẫu tạo ra, thu về 420 px.
 
+## Đo hai cách
+
+```bash
+cargo run --release -- --measure <thư mục ra>           # đủ: 1, 10, 30 note, mỗi trường hợp 3 lần, vài phút
+cargo run --release -- --measure <thư mục ra> --quick   # rút gọn cho CI: 1, 10 note, 1 lần, đo ngắn
+```
+
+Lệnh ghi `report.md` (bảng A so với B, đối chiếu chỉ tiêu ở [tài liệu 05](../../docs/05-yeu-cau-cong-nghe.md), cách đo) và `report.json` (từng lần đo). Báo cáo không chứa tên máy, tên người dùng hay đường dẫn. Mỗi lần đo mở note thật trong một tiến trình mới, nên **đừng đụng chuột, bàn phím khi đang đo**, và đóng các app khác. Mã thoát khác 0 nếu có trường hợp không lần nào đo được thời gian mở, RAM hoặc CPU. Trên Linux không có màn hình thì chạy qua `xvfb-run -a dbus-run-session --`.
+
+**Đọc số cho đúng:**
+
+- Đây là **mở nóng** (app vừa chạy trước đó), không phải lần mở đầu tiên sau khi bật máy.
+- **Bộ nhớ của card đồ họa không được tính**; lớp phủ (cách B) có thể được lợi.
+- Trong lúc đo phải **tắt chế độ ngủ và khóa màn hình, cắm sạc**, không đụng chuột, bàn phím, không mở app khác.
+- Đóng một note giữa lúc đo thì lần đó tính là hỏng. Dừng phép đo giữa chừng thì báo cáo ghi "CHƯA ĐO XONG" và không kết luận gì.
+- Đo lại vào cùng thư mục thì báo cáo đã xong của lần trước được đổi tên thành `report-truoc`, chỉ giữ một lần gần nhất.
+- Lúc đo không có ô ghi nhanh; app thật giữ sẵn ô này nên tốn thêm RAM.
+- RAM trên Windows có hai số, chưa chốt chỉ tiêu dùng số nào: private bytes (qua crate `sysinfo`) và private working set, số Task Manager hiện (đọc `Win32_PerfRawData_PerfProc_Process` bằng PowerShell). Spike không cần `unsafe`.
+- macOS chỉ đo được thời gian mở: tiến trình của WKWebView không phải con của app.
+- Bản release trên Windows không in gì ra cửa sổ lệnh; chờ nó thoát bằng `Start-Process -Wait` rồi mở `report.md`.
+
 ## Ghi nhanh và độ trễ (E-03)
 
 Mở app không tham số thì `Ctrl+Alt+N` mở ô ghi nhanh từ mọi ứng dụng, Esc ẩn ô. Ô được tạo sẵn và ẩn. Phím tắt đã bị app khác giữ thì cửa sổ điều khiển báo. Ô chưa lưu gì.
@@ -88,11 +109,11 @@ Mã thoát: 0 khi đo được, **kể cả khi "không đạt" vì chậm** (xe
 
 ## Khác biệt giữa ba hệ
 
-| Điểm             | Windows                                            | macOS                            | Linux                                |
-| ---------------- | -------------------------------------------------- | -------------------------------- | ------------------------------------ |
-| Webview          | WebView2, máy phải có sẵn runtime                  | WKWebView của hệ điều hành       | WebKitGTK 4.1, cài thêm gói hệ thống |
-| Biểu tượng       | `icons/icon.ico` nhúng vào file `.exe`             | Chưa có, vì chưa đóng gói `.app` | `icons/icon.png`                     |
-| Chạy `--smoke`   | Bản release là app đồ họa, shell phải chờ nó thoát | Chạy thẳng                       | Cần màn hình, CI dùng `xvfb-run`     |
-| Kiểm tra trên CI | clippy, test, build, mở cửa sổ, tải lên file chạy  | build, mở cửa sổ                 | fmt, clippy, test, build, mở cửa sổ  |
+| Điểm             | Windows                                                                     | macOS                            | Linux                                           |
+| ---------------- | --------------------------------------------------------------------------- | -------------------------------- | ----------------------------------------------- |
+| Webview          | WebView2, máy phải có sẵn runtime                                           | WKWebView của hệ điều hành       | WebKitGTK 4.1, cài thêm gói hệ thống            |
+| Biểu tượng       | `icons/icon.ico` nhúng vào file `.exe`                                      | Chưa có, vì chưa đóng gói `.app` | `icons/icon.png`                                |
+| Chạy `--smoke`   | Bản release là app đồ họa, shell phải chờ nó thoát                          | Chạy thẳng                       | Cần màn hình, CI dùng `xvfb-run`                |
+| Kiểm tra trên CI | clippy, test, build, mở cửa sổ, tải lên file chạy, đo rút gọn, đo ghi nhanh | build, mở cửa sổ                 | fmt, clippy, test, build, mở cửa sổ, đo rút gọn |
 
 Bản release trên Windows không in được thông báo lỗi ra cửa sổ lệnh; dựa vào mã thoát.

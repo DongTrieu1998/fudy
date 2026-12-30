@@ -7,6 +7,9 @@ mod capture_decoy;
 mod capture_stats;
 mod capture_test;
 mod layout;
+mod measure;
+mod procs;
+mod report;
 mod scene;
 
 use std::collections::HashSet;
@@ -52,6 +55,7 @@ fn ui_ready(app: AppHandle, window: WebviewWindow, smoke: State<'_, Smoke>) {
         .is_ok_and(|mut pending| pending.remove(window.label()) && pending.is_empty());
     if all_painted {
         smoke.ui_loaded.store(true, Ordering::SeqCst);
+        app.state::<measure::Probe>().painted(&app);
         if smoke.enabled {
             app.exit(0);
         }
@@ -209,6 +213,7 @@ fn after_window_destroyed(app: &AppHandle, destroyed: &str) {
 fn start(app: &AppHandle, args: &Args) -> Result<(), String> {
     let smoke = app.state::<Smoke>();
     if let Some((approach, count)) = args.scene {
+        app.state::<measure::Probe>().requested();
         let scene = app.state::<Scene>();
         let request = scene.request();
         let plans = scene.plan(app, approach, count, request)?;
@@ -248,9 +253,14 @@ fn context() -> tauri::Context {
 }
 
 fn main() {
+    let argv: Vec<_> = std::env::args_os().skip(1).collect();
+    if argv.iter().any(|arg| arg == "--measure") {
+        std::process::exit(measure::run(&argv));
+    }
     if let Some(code) = capture_test::run_if_requested(std::env::args().skip(1)) {
         std::process::exit(code);
     }
+
     let args = match args::parse(std::env::args().skip(1)) {
         Ok(args) => args,
         Err(message) => fail(2, &message),
@@ -291,6 +301,7 @@ fn main() {
         })
         .manage(Scene::default())
         .manage(capture::Capture::default())
+        .manage(measure::Probe::from_env())
         .invoke_handler(tauri::generate_handler![
             ui_ready,
             ui_failed,
@@ -333,6 +344,7 @@ fn main() {
             if label == CONTROL_LABEL {
                 app.exit(0);
             } else {
+                app.state::<measure::Probe>().destroyed(&label);
                 after_window_destroyed(app, &label);
             }
         }
