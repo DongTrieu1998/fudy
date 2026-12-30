@@ -14,5 +14,6 @@ Mỗi file ghi một quyết định khó đảo ngược: bối cảnh, chọn 
 | 0008 | [Kiểm tra ở máy trước, CI tối thiểu](0008-kiem-tra-o-may-truoc.md)     | Đã chốt                  |
 | 0009 | [Cách dựng cửa sổ note](0009-cach-dung-cua-so-note.md)                 | Chờ P0                   |
 | 0010 | [Miễn phí, giấy phép MIT](0010-giay-phep-mit.md)                       | Đã chốt                  |
+| 0011 | [Phát hành tự động, app tự cập nhật](0011-phat-hanh-tu-dong.md)        | Đã chốt                  |
 
 **Thêm ADR:** lấy số kế tiếp, dùng đúng các mục Bối cảnh, Quyết định, Đánh đổi, Xem lại khi. Thay một quyết định cũ thì viết ADR mới và ghi "Thay bởi NNNN" ở file cũ.

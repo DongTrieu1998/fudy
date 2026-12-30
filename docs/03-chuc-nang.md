@@ -92,12 +92,13 @@
 
 ## Phát hành
 
-| Mã                                        | Tên            | Phase |
-| ----------------------------------------- | -------------- | ----- |
-| [F-REL-01](https://trello.com/c/881MEmoZ) | Bộ cài Windows | P3    |
-| [F-REL-02](https://trello.com/c/m0JpGfk4) | Tự cập nhật    | P3    |
-| [F-REL-03](https://trello.com/c/BEZoCE99) | Lần chạy đầu   | P3    |
-| [F-ACC-01](https://trello.com/c/ytwCTsdZ) | Tiếp cận       | P3    |
+| Mã                                        | Tên               | Phase |
+| ----------------------------------------- | ----------------- | ----- |
+| [F-REL-01](https://trello.com/c/881MEmoZ) | Bộ cài Windows    | P1    |
+| [F-REL-02](https://trello.com/c/m0JpGfk4) | Tự cập nhật       | P1    |
+| [F-REL-03](https://trello.com/c/BEZoCE99) | Lần chạy đầu      | P3    |
+| [F-REL-04](https://trello.com/c/zBucEk3b) | Phát hành tự động | P1    |
+| [F-ACC-01](https://trello.com/c/ytwCTsdZ) | Tiếp cận          | P3    |
 
 ## AI qua MCP
 

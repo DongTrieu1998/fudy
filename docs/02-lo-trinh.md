@@ -53,6 +53,9 @@ P4 và P5 độc lập với nhau, có thể đổi thứ tự. Các phase khác
 - Note: F-NOTE-01, F-NOTE-02, F-NOTE-03, F-NOTE-04, F-NOTE-05, F-NOTE-06, F-NOTE-07, F-NOTE-08, F-NOTE-09, F-NOTE-10, F-NOTE-11
 - Hệ thống: F-SYS-01, F-SYS-02, F-SYS-03
 - Dữ liệu: F-DATA-01, F-DATA-02
+- Phát hành: F-REL-01, F-REL-02, F-REL-04
+
+**Thứ tự:** làm phần Phát hành trước. Từ đó mỗi chức năng mới tới tay người dùng thử bằng một lần bấm cập nhật.
 
 **Kết quả cần đạt:** tắt nguồn đột ngột khi đang gõ không mất quá một giây chữ cuối; khởi động lại thì mọi note về đúng chỗ.
 
@@ -82,7 +85,7 @@ P4 và P5 độc lập với nhau, có thể đổi thứ tự. Các phase khác
 - Theo ứng dụng: F-CTX-01, F-CTX-02
 - Cài đặt: F-SET-01, F-SET-02
 - Dữ liệu: F-DATA-03, F-DATA-04
-- Hệ thống và phát hành: F-SYS-04, F-REL-01, F-REL-02, F-REL-03, F-ACC-01
+- Hệ thống và phát hành: F-SYS-04, F-REL-03, F-ACC-01
 
 **Kết quả cần đạt:** cài đặt không cần quyền quản trị; cập nhật từ bản trước không mất dữ liệu; dùng được hoàn toàn bằng bàn phím.
 

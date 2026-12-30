@@ -205,10 +205,22 @@ Chạy tay toàn bộ kiểm tra: `npm run verify`.
 
 Hook ở máy làm phần lớn việc. CI chỉ xác nhận lại, vì hook có thể bị bỏ qua và một máy không build được cho cả ba hệ điều hành.
 
-- Chỉ chạy khi mở hoặc cập nhật pull request, không chạy khi đẩy lên nhánh.
+- CI chỉ chạy khi mở hoặc cập nhật pull request, không chạy khi đẩy lên nhánh.
 - Commit mới hủy lượt đang chạy của cùng pull request.
 - Có cache; phần không bị ảnh hưởng thì bỏ qua.
 - Build cả ba hệ chỉ khi đổi code nền tảng, hoặc khi phát hành.
+- **Ngoại lệ:** workflow phát hành chạy khi `main` thay đổi, và dừng ngay nếu số phiên bản đã phát hành.
+
+## Phát hành phiên bản
+
+Áp dụng từ khi có workflow phát hành. Vì sao làm vậy: [ADR 0011](adr/0011-phat-hanh-tu-dong.md).
+
+1. Tạo thẻ và nhánh `task-…`, chỉ đổi số trong `apps/desktop/src-tauri/tauri.conf.json`. Commit `chore(release): 0.0.2`.
+2. Qua review, CI và checklist thử tay như mọi thay đổi khác.
+3. **Hỏi chủ dự án**, nêu số phiên bản và danh sách thay đổi. Được đồng ý mới gộp.
+4. Gộp xong thì theo dõi workflow tới khi bản phát hành xuất hiện, rồi mới chuyển thẻ sang Done.
+
+**Bản lỗi đã phát hành:** không xóa, không lùi số. Đánh dấu bản trước là "latest" để app khác không tải bản lỗi, rồi ra bản vá có số cao hơn.
 
 ## Tài liệu
 

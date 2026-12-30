@@ -50,7 +50,7 @@ Phiên bản ổn định mới nhất vào ngày 29/12/2026, dùng làm mốc k
 | Database           | SQLite qua `rusqlite`, biên dịch kèm   | 0.44        | P1       |
 | API Windows        | crate `windows`                        | 0.101       | P0       |
 | Phím tắt           | `tauri-plugin-global-shortcut`         | 2.4         | P0       |
-| Cập nhật           | `tauri-plugin-updater`                 | 2.14        | P3       |
+| Cập nhật           | `tauri-plugin-updater`                 | 2.14        | P1       |
 | MCP                | `rmcp`, chuẩn MCP 2026-07-28           | 3.17        | P4       |
 | Plugin             | `wasmtime`, hoặc `extism` dựng trên nó | 52.0 / 1.42 | P7       |
 | Format, hook       | Prettier, lefthook                     | 3.10 / 2.3  | hiện tại |
@@ -77,7 +77,7 @@ Phiên bản ổn định mới nhất vào ngày 29/12/2026, dùng làm mốc k
 
 | Giới hạn                                                                                                    | Ảnh hưởng | Cách xử lý                                                                                       |
 | ----------------------------------------------------------------------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------ |
-| Bản Windows chưa ký, hoặc mới ký, bị SmartScreen cảnh báo. Chứng chỉ EV không còn được miễn ngay từ đầu [1] | F-REL-01  | Hướng dẫn ở trang tải, công bố mã băm; tìm chương trình ký miễn phí cho mã nguồn mở              |
+| Bản Windows chưa ký, hoặc mới ký, bị SmartScreen cảnh báo. Chứng chỉ EV không còn được miễn ngay từ đầu [1] | F-REL-01  | Hướng dẫn ở trang tải, công bố mã băm; trước 1.0 xin ký qua SignPath Foundation                  |
 | Bộ cập nhật của Tauri bắt buộc có chữ ký, không tắt được [2]                                                | F-REL-02  | Giữ khóa ký ngoài repo, có bản dự phòng. Mất khóa thì người dùng không cập nhật tự động được nữa |
 | Wayland không cho ứng dụng đặt vị trí cửa sổ [3]                                                            | F-PLAT-03 | Hỗ trợ một phần, ghi rõ khác biệt                                                                |
 | FTS5 bỏ dấu tiếng Việt được, nhưng coi `đ` và `d` là hai chữ khác nhau (đã thử với SQLite 3.55)             | F-MGR-02  | Tự chuẩn hóa chữ trước khi đưa vào chỉ mục và khi tìm                                            |
@@ -85,10 +85,12 @@ Phiên bản ổn định mới nhất vào ngày 29/12/2026, dùng làm mốc k
 
 ## Phát hành
 
-- **Kênh:** GitHub Releases, kèm mã băm và ghi chú thay đổi. Có thể thêm `winget` sau 1.0.
+- **Kênh:** GitHub Releases, đăng tự động theo [ADR 0011](adr/0011-phat-hanh-tu-dong.md), kèm mã băm và ghi chú thay đổi. Có thể thêm `winget` sau 1.0.
+- **Bộ cài:** NSIS, cài cho người dùng hiện tại, tiếng Việt và tiếng Anh. Mã định danh app là `app.fudy.desktop`, không đổi sau bản đầu tiên, vì đổi thì Windows coi là một app khác.
 - **Đánh số:** SemVer. Bản có đổi cấu trúc dữ liệu phải ghi rõ trong ghi chú.
 - **Hỗ trợ:** Windows 10 22H2 trở lên. Bộ cài tự cài WebView2 nếu máy chưa có.
-- **Khóa ký cập nhật:** nằm trong GitHub Secrets và một bản ngoại tuyến do chủ dự án giữ. Không bao giờ nằm trong repo.
+- **Chứng thư số của Windows:** các bản đầu chưa có. Trước 1.0 xin ký miễn phí qua [SignPath Foundation](https://signpath.org/terms), khi đó tên nhà phát hành hiện ra là SignPath Foundation. Chưa có bằng chứng cách này làm hết cảnh báo ngay.
+- **Khóa ký cập nhật:** khác với chứng thư số, chỉ để app nhận ra bản cập nhật thật; nằm trong GitHub Secrets và một bản ngoại tuyến do chủ dự án giữ. Không bao giờ nằm trong repo.
 
 ## Nguồn
 
