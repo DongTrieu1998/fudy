@@ -17,8 +17,9 @@ Trả lời và viết tài liệu bằng tiếng Việt. Code, comment và comm
 
 ## Quy trình bắt buộc
 
-Code xong → review → đạt mới push và mở pull request → test đạt → gộp vào `main`. Chi tiết và cách gộp ở mục "Quy trình từ code đến `main`" trong tài liệu 09.
+Có ticket → code xong → review → đạt mới push và mở pull request → test đạt → gộp vào `main`. Chi tiết và cách gộp ở mục "Quy trình từ code đến `main`" trong tài liệu 09.
 
+- Chưa có GitHub Issue thì chưa được viết code. Đổi nhãn `status: …` của ticket ngay khi chuyển bước, để nhìn vào là biết đang làm tới đâu.
 - AI được tự mở và tự gộp pull request khi đi đủ các bước trên.
 - Agent viết code không tự review code của mình. Còn lỗi chặn thì không push.
 - Test tự động xanh chưa phải là đạt. Phải có thêm một agent dùng thử app bằng chuột và bàn phím để tìm trường hợp test chưa có, theo mục "Test khám phá" trong tài liệu 09.

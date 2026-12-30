@@ -95,7 +95,7 @@ Refs: F-NOTE-03
 
 Theo đúng thứ tự, không bỏ bước:
 
-1. **Đặc tả:** mục tiêu, file được sửa, tiêu chí nghiệm thu (`F-…/A…`), test cần có.
+1. **Ticket:** mỗi việc có một GitHub Issue trước khi viết dòng code đầu tiên, gồm mục tiêu, tiêu chí xong (`F-…/A…` hoặc `E-…`), phụ thuộc. Chưa có ticket thì chưa được code.
 2. **Viết code** kèm test trên nhánh riêng.
 3. **Review** trước khi push. Người hoặc agent review không phải là bên viết code. Mỗi lỗi ghi file và dòng, mức độ (chặn, nên sửa, góp ý), cách tái hiện. Còn lỗi chặn thì chưa được push.
 4. **Push và mở pull request.** Hook pre-push phải qua.
@@ -108,6 +108,14 @@ Theo đúng thứ tự, không bỏ bước:
 Phải có chủ dự án đồng ý trước khi gộp: thay đổi một quyết định trong ADR, thay đổi cấu trúc dữ liệu đã phát hành, và phát hành phiên bản.
 
 Thay đổi chỉ có tài liệu, hoặc dưới 10 dòng và không đụng logic, không cần người review riêng, nhưng vẫn đi qua pull request và CI.
+
+**Theo dõi bằng ticket**
+
+- Mỗi phase là một milestone. Ticket của phase được tạo đủ khi phase bắt đầu, kèm một ticket tổng quan.
+- Một ticket, một nhánh, một pull request. Mô tả pull request có `Closes #12`.
+- Nhãn trạng thái đổi ngay khi chuyển bước: `status: todo` → `status: doing` → `status: review` → `status: testing` → đóng. `status: needs-owner` là đang chờ chủ dự án.
+- Phát sinh việc ngoài phạm vi thì tạo ticket mới, không làm kèm.
+- Tích tiêu chí trong ticket khi đã kiểm chứng, không tích khi mới viết xong.
 
 **Cách gộp để commit chỉ đứng tên tác giả:** gom nhánh thành một commit, đợi CI xanh trên đúng commit đó, rồi đẩy thẳng lên `main`. GitHub tự đánh dấu pull request là đã gộp.
 
