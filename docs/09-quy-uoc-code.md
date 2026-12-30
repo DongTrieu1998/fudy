@@ -87,9 +87,35 @@ Refs: F-NOTE-03
 ## Nhánh và pull request
 
 - `main` luôn ở trạng thái phát hành được. Nhánh ngắn ngày: `feat/note-snapping`, `fix/…`, `docs/…`.
-- Tiêu đề pull request theo định dạng commit, vì khi gộp bằng squash nó trở thành commit trên `main`.
+- Tiêu đề pull request theo định dạng commit và trùng với dòng đầu của commit sẽ gộp.
 - Mô tả nêu: làm gì, vì sao, thử thế nào, mã chức năng. Đổi giao diện thì kèm ảnh.
-- Thiết lập trên GitHub: chỉ cho squash, nội dung commit lấy từ **tiêu đề và mô tả pull request**, để GitHub không tự ghép dòng đồng tác giả từ các commit con.
+- Nếu gộp bằng nút trên GitHub: chọn squash và xóa mọi dòng đồng tác giả GitHub tự thêm.
+
+## Quy trình từ code đến `main`
+
+Theo đúng thứ tự, không bỏ bước:
+
+1. **Đặc tả:** mục tiêu, file được sửa, tiêu chí nghiệm thu (`F-…/A…`), test cần có.
+2. **Viết code** kèm test trên nhánh riêng.
+3. **Review** trước khi push. Người hoặc agent review không phải là bên viết code. Mỗi lỗi ghi file và dòng, mức độ (chặn, nên sửa, góp ý), cách tái hiện. Còn lỗi chặn thì chưa được push.
+4. **Push và mở pull request.** Hook pre-push phải qua.
+5. **Test:** CI xanh, và mọi tiêu chí nghiệm thu liên quan đã được thử. Phần chỉ thấy được trên máy thật (cửa sổ, phím tắt, khay hệ thống) phải có người thử trên hệ điều hành đó và ghi kết quả vào pull request.
+6. **Gộp vào `main`.**
+
+Phải có chủ dự án đồng ý trước khi gộp: thay đổi một quyết định trong ADR, thay đổi cấu trúc dữ liệu đã phát hành, và phát hành phiên bản.
+
+Thay đổi chỉ có tài liệu, hoặc dưới 10 dòng và không đụng logic, không cần người review riêng, nhưng vẫn đi qua pull request và CI.
+
+**Cách gộp để commit chỉ đứng tên tác giả:** gom nhánh thành một commit, đợi CI xanh trên đúng commit đó, rồi đẩy thẳng lên `main`. GitHub tự đánh dấu pull request là đã gộp.
+
+```bash
+git fetch origin
+git rebase origin/main            # nhánh chỉ còn một commit
+git push --force-with-lease       # đợi CI xanh trên commit này
+git push origin HEAD:main         # chỉ thành công khi là fast-forward
+```
+
+Không bao giờ force push lên `main`.
 
 ## Git hook
 

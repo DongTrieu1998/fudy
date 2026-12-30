@@ -15,6 +15,15 @@ Trả lời và viết tài liệu bằng tiếng Việt. Code, comment và comm
 - Conventional Commits, dòng đầu tối đa 72 ký tự.
 - Không dùng `--no-verify`.
 
+## Quy trình bắt buộc
+
+Code xong → review → đạt mới push và mở pull request → test đạt → gộp vào `main`. Chi tiết và cách gộp ở mục "Quy trình từ code đến `main`" trong tài liệu 09.
+
+- AI được tự mở và tự gộp pull request khi đi đủ các bước trên.
+- Agent viết code không tự review code của mình. Còn lỗi chặn thì không push.
+- Tiêu chí cần máy Windows thật thì chờ chủ dự án thử, không tự coi là đạt.
+- Phải hỏi trước khi gộp: đổi ADR, đổi cấu trúc dữ liệu đã phát hành, phát hành phiên bản.
+
 ## Khi làm việc
 
 - Chỉ làm phase hiện tại. Trạng thái ghi trong `README.md`.
