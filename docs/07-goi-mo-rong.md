@@ -71,8 +71,22 @@ rice-paper.fudypack
     "crease": 1.0
   },
   "ui": {
-    "light": { "panel": "#FFFFFF", "ink": "#20262A", "accent": "#C4421C" },
-    "dark": { "panel": "#1D2427", "ink": "#ECEFF0", "accent": "#FF9470" }
+    "light": {
+      "panel": "#FFFFFF",
+      "side": "#F5F6F6",
+      "ink": "#20262A",
+      "soft": "#5D676C",
+      "line": "#E6E9EA",
+      "accent": "#C4421C"
+    },
+    "dark": {
+      "panel": "#1D2427",
+      "side": "#171D20",
+      "ink": "#ECEFF0",
+      "soft": "#A5B0B4",
+      "line": "#303A3E",
+      "accent": "#FF9470"
+    }
   },
   "font": { "note": "assets/paper-font.woff2" },
   "sound": { "reminder": "assets/bell.ogg" }
@@ -82,6 +96,31 @@ rice-paper.fudypack
 - Khóa màu giấy cố định năm khóa, nên đổi theme không làm note mất màu.
 - `curl` và `crease` từ 0 đến 2; `grain.opacity` từ 0 đến 0,15.
 - Tương phản chữ trên giấy dưới 4,5:1 thì app cảnh báo, kho từ chối.
+
+### Làm theme từ khuôn
+
+Trang "4. Theme mẫu" trong file Penpot của dự án là khuôn cho mọi theme. Token trên Penpot trùng tên với khóa trong `theme.json`, nên chốt màu xong là chép thẳng sang.
+
+1. Trong Penpot, nhân bản bộ token `theme/mac-dinh`, đặt tên `theme/<tên-theme>`.
+2. Sửa bảy giá trị bắt buộc. Xóa khỏi bộ mới những giá trị không đổi; phần thiếu tự lấy của theme mặc định, giống cách app đọc `theme.json`.
+3. Trong nhóm theme "Theme", tạo mục mới gồm `theme/mac-dinh` rồi đến bộ vừa tạo. Bật mục đó, các khung xem thử đổi màu theo.
+4. Kiểm tra theo [quy tắc chọn màu](04-thiet-ke-giao-dien.md#chọn-màu-cho-theme-mới).
+5. Chép giá trị sang `theme.json`.
+
+| Trên Penpot                                   | Khóa trong `theme.json`                                           | Bắt buộc khi làm theme mới |
+| --------------------------------------------- | ----------------------------------------------------------------- | -------------------------- |
+| `paper.colors.cream` đến `paper.colors.ivory` | Như trên                                                          | Có                         |
+| `paper.ink`, `paper.inkSoft`                  | Như trên                                                          | Có                         |
+| `paper.grain.opacity`                         | Như trên                                                          | Không                      |
+| Ảnh vân giấy                                  | `paper.grain.image`                                               | Không                      |
+| `paper.curl`, `paper.crease`                  | Như trên                                                          | Không                      |
+| `ui.light.*`, `ui.dark.*`                     | Như trên. `*` là `panel`, `side`, `ink`, `soft`, `line`, `accent` | Không                      |
+| Font chữ note                                 | `font.note`                                                       | Không                      |
+| Âm nhắc                                       | `sound.reminder`                                                  | Không                      |
+
+Penpot chỉ ghi lại `paper.curl` và `paper.crease`, hình xem thử không đổi theo hai giá trị này. Muốn thấy thật phải xem trong app.
+
+Theme thứ hai "Giấy dó" có sẵn trong file, làm ví dụ cho các bước trên.
 
 ## Item
 

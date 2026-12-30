@@ -30,6 +30,22 @@ Note mới xoay vòng theo đúng thứ tự này. Màu giấy **không đổi**
 | Tiêu đề, nội dung                    | `#222222` |
 | Nhãn, giờ nhắc, nút Gỡ, Lưu trữ, Xóa | `#555555` |
 
+### Chọn màu cho theme mới
+
+Bắt đầu từ trang "4. Theme mẫu" trên Penpot, không chọn từ đầu. Cách làm ở [tài liệu 07](07-goi-mo-rong.md#làm-theme-từ-khuôn).
+
+| Quy tắc                                             | Giới hạn                           |
+| --------------------------------------------------- | ---------------------------------- |
+| Độ sáng của giấy (L\* trong CIELAB)                 | 83 đến 92                          |
+| Chênh lệch độ sáng giữa tờ sáng nhất và tối nhất    | Không quá 5                        |
+| Độ đậm màu (C\*)                                    | Không quá 15; riêng `cream` tới 24 |
+| Chữ chính và chữ phụ trên cả năm màu giấy           | Từ 4,5:1                           |
+| Màu nhấn của chế độ sáng trên giấy (viền, icon)     | Từ 3:1                             |
+| Chữ chính, chữ phụ, màu nhấn trên nền bảng, nền phụ | Từ 4,5:1                           |
+
+- Giữ đúng sắc của từng khóa: `cream` ngả vàng, `peach` ngả hồng, `sage` ngả xanh lá, `powder` ngả xanh dương, `ivory` gần trắng. Người dùng nhớ note theo màu, nên đổi theme không được làm lẫn màu.
+- Chữ không dùng đen tuyệt đối. Chọn màu rất tối cùng sắc với giấy.
+
 ## Màu giao diện
 
 Dùng cho trang quản lý, ô ghi nhanh, menu.
