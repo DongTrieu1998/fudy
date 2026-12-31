@@ -198,13 +198,13 @@ Chạy sau khi test tự động đã xanh, cho mọi thay đổi người dùng
 
 Cài tự động khi chạy `npm install`, cấu hình ở [`lefthook.yml`](../lefthook.yml).
 
-| Lúc        | Chạy                                                                          | Khi hỏng             |
-| ---------- | ----------------------------------------------------------------------------- | -------------------- |
-| pre-commit | Prettier và `rustfmt` sửa file đang commit, rồi tự thêm lại vào commit        | Dừng nếu cú pháp sai |
-| commit-msg | Tên nhánh, định dạng commit, mã thẻ ở dòng cuối, không có đồng tác giả        | Chặn commit          |
-| pre-push   | Định dạng toàn repo, tài liệu, test của script, tên nhánh, các commit sắp đẩy | Chặn push            |
+| Lúc        | Chạy                                                                                                                                             | Khi hỏng             |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------- |
+| pre-commit | Prettier và `rustfmt` sửa file đang commit, rồi tự thêm lại vào commit                                                                           | Dừng nếu cú pháp sai |
+| commit-msg | Tên nhánh, định dạng commit, mã thẻ ở dòng cuối, không có đồng tác giả                                                                           | Chặn commit          |
+| pre-push   | Định dạng toàn repo, tài liệu, ESLint, kiểu TypeScript, test, tên nhánh, các commit sắp đẩy. Đổi phần Rust thì thêm `rustfmt`, clippy, test Rust | Chặn push            |
 
-**Thêm vào pre-push khi có code ở P0:** ESLint, kiểm tra kiểu TypeScript, `clippy`, test. Chạy song song, mục tiêu dưới 2 phút khi đã có cache. Vượt mức này thì chỉ chạy test của phần bị ảnh hưởng.
+pre-push chạy song song, mục tiêu dưới 2 phút khi đã có cache. Vượt mức này thì chỉ chạy test của phần bị ảnh hưởng.
 
 Chạy tay toàn bộ kiểm tra: `npm run verify`.
 

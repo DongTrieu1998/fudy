@@ -7,3 +7,5 @@ LICENSE
 design/prototype
 # Written by tauri-build on every build.
 spikes/p0/src-tauri/gen
+# Written by tauri-build on every build.
+apps/desktop/src-tauri/gen

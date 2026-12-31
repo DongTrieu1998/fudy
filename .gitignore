@@ -10,3 +10,4 @@ Thumbs.db
 *.key
 lefthook-local.yml
 spikes/p0/src-tauri/gen/
+apps/desktop/src-tauri/gen/

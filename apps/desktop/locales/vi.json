@@ -1,0 +1,8 @@
+{
+  "tray.about": "Giới thiệu",
+  "tray.quit": "Thoát",
+  "about.title": "Giới thiệu Fudy",
+  "about.tagline": "Dán note lên màn hình máy tính",
+  "about.version": "Phiên bản {version}",
+  "about.versionError": "Không đọc được số phiên bản. Hãy đóng cửa sổ này rồi mở lại."
+}

@@ -2,7 +2,7 @@
 
 Dán note lên màn hình máy tính. Ghi trong vài giây, note hiện đúng lúc cần.
 
-> **Trạng thái:** đang thiết kế, chưa có bản cài đặt. [P0, thử rủi ro](docs/10-bao-cao-p0.md) đã xong. Bước tiếp theo là [P1, note lõi](docs/02-lo-trinh.md#p1-note-lõi).
+> **Trạng thái:** đang làm [P1, note lõi](docs/02-lo-trinh.md#p1-note-lõi), chưa có bản cài đặt. App mới có khung: khay hệ thống và cửa sổ Giới thiệu, chưa có note. [P0, thử rủi ro](docs/10-bao-cao-p0.md) đã xong.
 
 ## Fudy sẽ có gì
 
@@ -25,11 +25,14 @@ Bắt đầu từ [docs](docs/README.md): sản phẩm, lộ trình, chức năn
 
 ## Phát triển
 
-Cần Node.js 22 trở lên.
+Cần Node.js 22.22.2 trở lên (nhánh 22) hoặc 24.15 trở lên (nhánh 24), Rust bản ổn định và [các gói Tauri cần](https://v2.tauri.app/start/prerequisites/) cho hệ điều hành của bạn.
 
 ```bash
-npm install      # cài công cụ và git hook
-npm run verify   # kiểm tra định dạng và tài liệu
+npm install             # cài công cụ và git hook
+npm run app -- dev      # chạy app, mở từ biểu tượng ở khay hệ thống
+npm run verify          # toàn bộ kiểm tra
+npm run verify:web      # chỉ định dạng, tài liệu, ESLint, kiểu, test giao diện
+npm run verify:rust     # chỉ rustfmt, clippy, test Rust
 ```
 
 Đọc [quy ước code và git](docs/09-quy-uoc-code.md) trước khi commit.

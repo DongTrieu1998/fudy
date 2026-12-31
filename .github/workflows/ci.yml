@@ -25,7 +25,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --ignore-scripts
-      - run: npm run verify
+      - run: npm run verify:web
       - name: Branch name, commit messages and pull request title
         env:
           BASE: ${{ github.event.pull_request.base.sha }}

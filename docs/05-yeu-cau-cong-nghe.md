@@ -57,6 +57,8 @@ Phiên bản ổn định mới nhất vào ngày 29/12/2026, dùng làm mốc k
 | Plugin             | `wasmtime`, hoặc `extism` dựng trên nó | 52.0 / 1.42 | P7       |
 | Format, hook       | Prettier, lefthook                     | 3.10 / 2.3  | hiện tại |
 
+**Hai bản TypeScript:** `tsc` là bản 7, dùng để kiểm tra kiểu. `typescript-eslint` chưa chạy được với bản 7 (tra ngày 31/12/2026) nên gói tên `typescript` trong `package.json` trỏ tới bản 6, chỉ cho ESLint. Khi `typescript-eslint` hỗ trợ bản 7 thì bỏ bản 6.
+
 **Chọn khi bắt đầu P1, chưa chốt ở đây**
 
 - **Bộ soạn thảo:** thử `textarea` tự xử lý checklist và một thư viện như TipTap hoặc Lexical. Tiêu chí loại: gõ tiếng Việt sai ở thí nghiệm E-05.

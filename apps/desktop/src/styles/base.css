@@ -1,0 +1,31 @@
+/* Values from docs/04-thiet-ke-giao-dien.md. */
+:root {
+  color-scheme: light dark;
+  --surface: #ffffff;
+  --text: #20262a;
+  --text-muted: #5d676c;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --surface: #1d2427;
+    --text: #eceff0;
+    --text-muted: #a5b0b4;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+body {
+  background: var(--surface);
+  color: var(--text);
+  font:
+    14.5px/1.55 'Be Vietnam Pro',
+    system-ui,
+    sans-serif;
+}

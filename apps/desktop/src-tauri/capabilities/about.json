@@ -1,0 +1,6 @@
+{
+  "identifier": "about",
+  "description": "The About window only reads the version number.",
+  "windows": ["about"],
+  "permissions": ["core:app:allow-version"]
+}

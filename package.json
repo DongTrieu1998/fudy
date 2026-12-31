@@ -6,18 +6,35 @@
   "license": "MIT",
   "type": "module",
   "engines": {
-    "node": ">=22"
+    "node": "^22.22.2 || ^24.15.0 || >=26"
   },
   "scripts": {
     "prepare": "lefthook install",
+    "app": "npm run tauri -w @fudy/desktop --",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "docs:check": "node scripts/check-docs.mjs",
-    "test": "node --test scripts/*.test.mjs",
-    "verify": "npm run format:check && npm run docs:check && npm test"
+    "lint": "eslint --max-warnings 0 .",
+    "typecheck": "npm run typecheck -w @fudy/desktop",
+    "test": "npm run test:scripts && npm run test:desktop",
+    "test:scripts": "node --test scripts/*.test.mjs",
+    "test:desktop": "npm test -w @fudy/desktop",
+    "verify:web": "npm run format:check && npm run docs:check && npm run lint && npm run typecheck && npm test",
+    "verify:rust": "cargo fmt --all --check && cargo clippy --workspace --all-targets --locked -- -D warnings && cargo test --workspace --locked",
+    "verify": "npm run verify:web && npm run verify:rust"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@typescript/native": "npm:typescript@^7.1.2",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.1",
     "lefthook": "^2.3.3",
-    "prettier": "^3.10.3"
-  }
+    "prettier": "^3.10.3",
+    "typescript": "npm:@typescript/typescript6@^6.0.2",
+    "typescript-eslint": "^8.79.0"
+  },
+  "workspaces": [
+    "apps/*"
+  ]
 }

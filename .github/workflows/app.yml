@@ -1,0 +1,50 @@
+# Apart from CI, so that editing a pull request's text does not build the app again.
+name: App
+
+on:
+  pull_request:
+    paths:
+      - 'Cargo.*'
+      - clippy.toml
+      - crates/**
+      - apps/desktop/**
+      - package.json
+      - package-lock.json
+      - .github/workflows/app.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  # Windows is the system Fudy ships on first (ADR 0007).
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            target
+          key: app-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: app-${{ runner.os }}-
+      - run: npm ci --ignore-scripts
+      - run: npm run verify:rust
+      - run: npm run app -- build --no-bundle -- --locked
+      - uses: actions/upload-artifact@v7
+        with:
+          name: fudy-windows
+          path: target/release/fudy-desktop.exe
+          if-no-files-found: error
+          retention-days: 7
