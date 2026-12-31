@@ -90,7 +90,7 @@ Phiên bản ổn định mới nhất vào ngày 29/12/2026, dùng làm mốc k
 ## Phát hành
 
 - **Kênh:** GitHub Releases, đăng tự động theo [ADR 0011](adr/0011-phat-hanh-tu-dong.md), kèm mã băm và ghi chú thay đổi. Có thể thêm `winget` sau 1.0.
-- **Bộ cài:** NSIS, cài cho người dùng hiện tại, tiếng Việt và tiếng Anh. Mã định danh app là `app.fudy.desktop`, không đổi sau bản đầu tiên, vì đổi thì Windows coi là một app khác.
+- **Bộ cài:** NSIS, cài cho người dùng hiện tại, tiếng Việt và tiếng Anh. Gỡ cài đặt giữ dữ liệu, chỉ xóa khi người dùng chọn. Mã định danh app là `app.fudy.desktop`, không đổi sau bản đầu tiên, vì đổi thì Windows coi là một app khác.
 - **Đánh số:** SemVer. Bản có đổi cấu trúc dữ liệu phải ghi rõ trong ghi chú.
 - **Hỗ trợ:** Windows 10 22H2 trở lên. Bộ cài tự cài WebView2 nếu máy chưa có.
 - **Chứng thư số của Windows:** các bản đầu chưa có. Trước 1.0 xin ký miễn phí qua [SignPath Foundation](https://signpath.org/terms), khi đó tên nhà phát hành hiện ra là SignPath Foundation. Chưa có bằng chứng cách này làm hết cảnh báo ngay.

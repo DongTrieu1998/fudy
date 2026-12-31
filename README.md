@@ -30,6 +30,7 @@ Cần Node.js 22.22.2 trở lên (nhánh 22) hoặc 24.15 trở lên (nhánh 24)
 ```bash
 npm install             # cài công cụ và git hook
 npm run app -- dev      # chạy app, mở từ biểu tượng ở khay hệ thống
+npm run app -- build    # build bộ cài Windows vào target/release/bundle/nsis/
 npm run verify          # toàn bộ kiểm tra
 npm run verify:web      # chỉ định dạng, tài liệu, ESLint, kiểu, test giao diện
 npm run verify:rust     # chỉ rustfmt, clippy, test Rust

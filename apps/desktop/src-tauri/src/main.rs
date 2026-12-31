@@ -26,11 +26,26 @@ fn main() -> tauri::Result<()> {
 
 #[cfg(test)]
 mod tests {
+    fn config() -> serde_json::Value {
+        serde_json::from_str(include_str!("../tauri.conf.json")).unwrap()
+    }
+
     /// Windows takes an app with another identifier for another app.
     #[test]
     fn the_identifier_never_changes() {
-        let config: serde_json::Value =
-            serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
-        assert_eq!(config["identifier"], "app.fudy.desktop");
+        assert_eq!(config()["identifier"], "app.fudy.desktop");
+    }
+
+    /// F-REL-01: installs for the current user, without administrator rights, in both languages.
+    #[test]
+    fn the_installer_is_per_user_and_speaks_both_languages() {
+        let config = config();
+        let nsis = &config["bundle"]["windows"]["nsis"];
+        assert_eq!(nsis["installMode"], "currentUser");
+        // The first language is the fallback for a Windows in any other language.
+        assert_eq!(
+            nsis["languages"],
+            serde_json::json!(["English", "Vietnamese"])
+        );
     }
 }

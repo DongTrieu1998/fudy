@@ -10,6 +10,7 @@ on:
       - apps/desktop/**
       - package.json
       - package-lock.json
+      - scripts/check-installer.mjs
       - .github/workflows/app.yml
 
 permissions:
@@ -41,10 +42,34 @@ jobs:
           restore-keys: app-${{ runner.os }}-
       - run: npm ci --ignore-scripts
       - run: npm run verify:rust
-      - run: npm run app -- build --no-bundle -- --locked
+      # A cached target folder may still hold the installer of an earlier version.
+      - run: Remove-Item -Recurse -Force target/release/bundle -ErrorAction SilentlyContinue; exit 0
+      - run: npm run app -- build -- --locked
+      # The runner ships with WebView2. Without it, installing has to download it (F-REL-01).
+      - name: Remove WebView2
+        run: |
+          $client = "Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
+          function Test-WebView2 {
+            foreach ($key in "HKLM:\SOFTWARE\WOW6432Node\$client", "HKCU:\SOFTWARE\$client") {
+              $version = (Get-ItemProperty $key -ErrorAction SilentlyContinue).pv
+              if ($version -and $version -ne "0.0.0.0") { return $true }
+            }
+            return $false
+          }
+          $installed = "C:\Program Files (x86)\Microsoft\EdgeWebView\Application\*\Installer\setup.exe"
+          foreach ($setup in Get-ChildItem $installed -ErrorAction SilentlyContinue) {
+            # Removing one version may take the others with it.
+            if (-not (Test-Path $setup.FullName)) { continue }
+            $process = Start-Process $setup.FullName -PassThru -ArgumentList "--uninstall", "--msedgewebview", "--system-level", "--verbose-logging", "--force-uninstall"
+            if (-not $process.WaitForExit(300000)) { throw "Removing WebView2 timed out" }
+          }
+          for ($i = 0; (Test-WebView2) -and $i -lt 60; $i++) { Start-Sleep -Seconds 1 }
+          if (Test-WebView2) { throw "WebView2 is still installed, so installing it cannot be checked" }
+          exit 0
+      - run: node scripts/check-installer.mjs (Get-Item target/release/bundle/nsis/*-setup.exe).FullName
       - uses: actions/upload-artifact@v7
         with:
           name: fudy-windows
-          path: target/release/fudy-desktop.exe
+          path: target/release/bundle/nsis/*-setup.exe
           if-no-files-found: error
           retention-days: 7
