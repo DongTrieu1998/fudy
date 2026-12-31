@@ -9,7 +9,7 @@
 
 - **Note là nhân vật chính.** Mọi thứ khác lùi lại: ít màu, ít viền, nút chỉ hiện khi cần.
 - **Tả thực nhẹ.** Giống giấy thật ở chất liệu và ánh sáng, nhưng vẫn sạch và dễ đọc. Không bóng loáng, không cứng như nhựa.
-- **Yên tĩnh.** Màu cam chỉ dành cho việc cần chú ý: đến giờ nhắc, quá hạn, xóa.
+- **Yên tĩnh.** Màu cam chỉ dành cho việc cần chú ý: đến giờ nhắc, quá hạn, xóa, lỗi.
 
 ## Màu giấy
 
@@ -88,15 +88,37 @@ Hình tờ giấy vẽ bằng vector theo kích thước thật của note, nên
 
 ## Bố cục
 
-| Thành phần    | Kích thước, vị trí                                                 |
-| ------------- | ------------------------------------------------------------------ |
-| Note          | Rộng mặc định 236 px, nhỏ nhất 180 × 96 px, lề trong 16 px         |
-| Thanh tiêu đề | Cao 42 px, là vùng kéo                                             |
-| Nút trên note | Ba nút (tùy chỉnh, thu gọn, gỡ), hiện khi rê chuột hoặc có con trỏ |
-| Ô ghi nhanh   | Rộng 580 px, cách mép trên 20% chiều cao màn hình                  |
-| Trang quản lý | Thanh bên 208 px, lưới thẻ so le                                   |
+| Thành phần        | Kích thước, vị trí                                                 |
+| ----------------- | ------------------------------------------------------------------ |
+| Note              | Rộng mặc định 236 px, nhỏ nhất 180 × 96 px, lề trong 16 px         |
+| Thanh tiêu đề     | Cao 42 px, là vùng kéo                                             |
+| Nút trên note     | Ba nút (tùy chỉnh, thu gọn, gỡ), hiện khi rê chuột hoặc có con trỏ |
+| Ô ghi nhanh       | Rộng 580 px, cách mép trên 20% chiều cao màn hình                  |
+| Trang quản lý     | Thanh bên 208 px, lưới thẻ so le                                   |
+| Cửa sổ Giới thiệu | 420 × 476 px tính cả thanh tiêu đề, không đổi kích thước           |
 
 Thanh dock trong bản mẫu chỉ để trình diễn. Bản thật dùng khay hệ thống và phím tắt.
+
+## Giới thiệu và cập nhật
+
+Component "Cửa sổ Giới thiệu", "Khay hệ thống" và "Công tắc" trên Penpot. Hành vi ở thẻ [F-REL-02](https://trello.com/c/m0JpGfk4).
+
+| Trạng thái    | Tiêu đề                                            | Nút                           |
+| ------------- | -------------------------------------------------- | ----------------------------- |
+| Chưa kiểm tra | Chưa kiểm tra bản mới                              | Kiểm tra cập nhật             |
+| Đang kiểm tra | Đang kiểm tra bản mới                              | Đang kiểm tra, không bấm được |
+| Đã mới nhất   | Bạn đang dùng bản mới nhất                         | Kiểm tra lại                  |
+| Có bản mới    | Có bản 0.2.0, kèm ngày phát hành và thay đổi       | Tải bản mới                   |
+| Đang tải      | Đang tải bản 0.2.0, kèm phần trăm và thanh tiến độ | Không có                      |
+| Sẵn sàng cài  | Bản 0.2.0 đã sẵn sàng                              | Cài và mở lại                 |
+| Lỗi           | Nói việc gì không làm được, kèm icon               | Thử lại                       |
+
+- Cửa sổ giữ nguyên kích thước khi đổi trạng thái. Danh sách thay đổi dài thì cuộn trong khung, nút luôn ở chỗ cũ.
+- Tải và cài là hai lần bấm riêng. Trước khi cài, cửa sổ nói rõ Fudy sẽ lưu note, đóng lại rồi tự mở.
+- Câu báo lỗi nêu lý do và việc cần làm, ví dụ "Máy đang không có mạng. Kiểm tra kết nối rồi thử lại."
+- Đang kiểm tra thì đổi chữ và khóa nút, không có vòng xoay.
+- **Dấu bản mới ở khay** là chấm tối ở góc trên bên phải của tờ giấy trong biểu tượng, không dùng màu cam. Mục "Giới thiệu và cập nhật" trong menu khay đổi thành "Có bản mới 0.2.0", nên không phải chỉ nhìn chấm mới biết.
+- Biểu tượng app giữ nguyên màu khi đổi theme.
 
 ## Phím tắt mặc định
 
