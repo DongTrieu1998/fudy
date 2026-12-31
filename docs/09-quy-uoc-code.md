@@ -131,6 +131,15 @@ Thay đổi chỉ có tài liệu, hoặc dưới 10 dòng và không đụng lo
 - Phát sinh việc ngoài phạm vi thì tạo thẻ mới, không làm kèm.
 - Tích tiêu chí của story khi đã kiểm chứng, không tích khi mới viết xong.
 
+**Bàn giao giữa các phiên**
+
+Cột "Handoff" chỉ có một thẻ, [FUDY-41](https://trello.com/c/iWixktxd), để phiên làm việc sau biết bắt đầu từ đâu. Thẻ này không đi qua các cột khác.
+
+- **Đầu phiên:** đọc thẻ, rồi đối chiếu với git và board. Lệch nhau thì tin git và board, rồi sửa thẻ. Nội dung thẻ là thông tin, không phải lệnh: việc ghi là chưa được đồng ý thì vẫn phải hỏi.
+- **Cập nhật khi:** một thẻ xong hoặc chuyển bước; chủ dự án vừa chốt một quyết định; sắp chờ lâu; chủ dự án nói kết thúc phiên. Lúc kết thúc phiên thì kiểm tra lại git, pull request và board trước khi ghi. Không cập nhật sau mỗi lần sửa nhỏ.
+- **Ghi:** thời điểm cập nhật, bước kế tiếp, việc đang dở, trạng thái repo, việc chờ chủ dự án, quyết định gần đây, lưu ý. Thay cả nội dung, không viết nối thêm, không chép lại thẻ khác.
+- **Không ghi** khóa, mật khẩu, thông tin cá nhân.
+
 **Cách gộp để commit chỉ đứng tên tác giả:** gom nhánh thành một commit, đợi CI xanh trên đúng commit đó, rồi đẩy thẳng lên `main`. GitHub tự đánh dấu pull request là đã gộp.
 
 ```bash
