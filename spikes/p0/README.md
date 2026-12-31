@@ -1,6 +1,6 @@
 # Thử rủi ro P0
 
-Code thử nghiệm, sẽ bỏ đi sau P0. Hiện có khung app chạy được trên Windows, macOS, Linux (E-06) và hai cách dựng note nổi để so sánh ([lộ trình](../../docs/02-lo-trinh.md#p0-thử-rủi-ro)). Phép đo đã có: [RAM, CPU, thời gian mở](#đo-hai-cách) (E-01), [độ trễ ghi nhanh](#ghi-nhanh-và-độ-trễ-e-03) (E-03) và [nhận biết app đang ở trên cùng](#app-đang-ở-trên-cùng-e-04) (E-04); chưa có số đo trên máy thật.
+Code thử nghiệm, sẽ bỏ đi sau P0. Hiện có khung app chạy được trên Windows, macOS, Linux (E-06) và các cách dựng note nổi để so sánh ([lộ trình](../../docs/02-lo-trinh.md#p0-thử-rủi-ro)). Phép đo đã có: [RAM, CPU, thời gian mở](#đo-một-lớp-và-hai-lớp) (E-01), [độ trễ ghi nhanh](#ghi-nhanh-và-độ-trễ-e-03) (E-03) và [nhận biết app đang ở trên cùng](#app-đang-ở-trên-cùng-e-04) (E-04); số đo một lớp trên máy Windows thật ở [báo cáo P0](../../docs/10-bao-cao-p0.md), hai lớp thì chưa đo trên máy thật.
 
 ## Cách chạy
 
@@ -10,7 +10,8 @@ Cần Rust bản ổn định. Riêng Linux cần thêm gói hệ thống (tên 
 cd spikes/p0/src-tauri
 cargo run                                           # mở cửa sổ điều khiển (xem Bảng điều khiển)
 cargo run --release -- --scene windows --notes 10   # cách A, không có cửa sổ điều khiển
-cargo run --release -- --scene overlay --notes 10   # cách B
+cargo run --release -- --scene overlay --notes 10   # cách B, một lớp
+cargo run --release -- --scene layers --notes 10    # cách B, hai lớp
 cargo run --release -- --smoke                      # tự thoát khi giao diện đã hiện
 cargo run --release -- --click-test out              # tự thử bấm xuyên
 cargo test
@@ -21,8 +22,8 @@ cargo test
 Mở app không tham số (bấm đúp file `.exe`). Cửa sổ có bốn mục, không cần dòng lệnh:
 
 1. **Mở note:** như trước.
-2. **Đo tự động:** chạy lần lượt `--measure`, `--foreground-test`, `--capture-test`, `--click-test`, mỗi lệnh là một tiến trình của chính file đang chạy. "Đo nhanh" thêm `--quick` cho `--measure`. Một bước hỏng thì các bước sau vẫn chạy; câu "Đo xong cả bốn bước" chỉ hiện khi cả bốn đều đo được. "Đo xong" hay "không đo được" lấy từ mã thoát (riêng `capture` và `click-test` thoát 1 cả khi đo đủ mà có lỗi, nên đọc thêm file kết quả); đạt hay không thì xem trong báo cáo. Nút đầy đủ ghi "Đo đầy đủ (7–10 phút)". Bấm đúp thì cú bấm thứ hai bị bỏ. Trước khi đo, app đóng note và nhả `Ctrl+Alt+N`. Cửa sổ điều khiển thu về 600×640 (bỏ phóng to), xong thì trả lại cỡ và chỗ cũ. Ở bước đo hai cách, nó nằm ở góc dưới phải và luôn nằm trên, để bấm Fudy trên thanh tác vụ là tới được nút "Dừng" dù note đang che (đừng nhấn Esc: note đóng thì lần đo đó hỏng); trong ba bước sau nó được thu nhỏ. Trên Windows, app giữ máy và màn hình không ngủ tới khi đo xong (`SetThreadExecutionState`); hệ khác thì không làm gì, phải tự tắt chế độ ngủ. Màn hình chờ và khóa tự động vẫn phải tự tắt, và nên tắt Unikey, EVKey trong lúc đo. Đo đầy đủ khoảng 7 đến 10 phút (ước từ mã), đo nhanh khoảng 2 phút (đo trên Xvfb).
-3. **Thử tay:** 28 mục có mã cố định (`GO`, `GOC`, `CHUOT`, `NHANH`, `APP`), khai báo ở `src-tauri/src/checklist_items.rs`, và hai ô gõ thử tiếng Việt. Chữ gõ thử không rời khỏi trang, chỉ lưu có khớp câu mẫu hay không.
+2. **Đo tự động:** chạy lần lượt `--measure`, `--foreground-test`, `--capture-test`, `--click-test`, mỗi lệnh là một tiến trình của chính file đang chạy. "Đo nhanh" thêm `--quick` cho `--measure`. Một bước hỏng thì các bước sau vẫn chạy; câu "Đo xong cả bốn bước" chỉ hiện khi cả bốn đều đo được. "Đo xong" hay "không đo được" lấy từ mã thoát (riêng `capture` và `click-test` thoát 1 cả khi đo đủ mà có lỗi, nên đọc thêm file kết quả); đạt hay không thì xem trong báo cáo. Nút đầy đủ ghi "Đo đầy đủ (7–10 phút)". Bấm đúp thì cú bấm thứ hai bị bỏ. Trước khi đo, app đóng note và nhả `Ctrl+Alt+N`. Cửa sổ điều khiển thu về 600×640 (bỏ phóng to), xong thì trả lại cỡ và chỗ cũ. Ở bước đo RAM, CPU, thời gian mở, nó nằm ở góc dưới phải và luôn nằm trên, để bấm Fudy trên thanh tác vụ là tới được nút "Dừng" dù note đang che (đừng nhấn Esc: note đóng thì lần đo đó hỏng); trong ba bước sau nó được thu nhỏ. Trên Windows, app giữ máy và màn hình không ngủ tới khi đo xong (`SetThreadExecutionState`); hệ khác thì không làm gì, phải tự tắt chế độ ngủ. Màn hình chờ và khóa tự động vẫn phải tự tắt, và nên tắt Unikey, EVKey trong lúc đo. Đo đầy đủ khoảng 7 đến 10 phút (ước từ mã), đo nhanh khoảng 2 phút (đo trên Xvfb).
+3. **Thử tay:** 35 mục có mã cố định (`LOP`, `GO`, `GOC`, `CHUOT`, `NHANH`, `APP`), khai báo ở `src-tauri/src/checklist_items.rs`, và hai ô gõ thử tiếng Việt. Chữ gõ thử không rời khỏi trang, chỉ lưu có khớp câu mẫu hay không.
 4. **Kết quả:** thư mục `Fudy-P0-ket-qua` trong Documents (không có thì trong thư mục nhà), và nút mở nó.
 
 Trong thư mục có `report.md`, `report.json`, `foreground.json`, `capture.json`, `click-test.json`, `do-tu-dong.json`, `checklist.md`, `checklist.json`. Đầu mỗi lượt đo, `foreground.json`, `capture.json`, `click-test.json` cũ được đổi tên thành `*-truoc.json` (đè bản trước nữa), nên file không có `-truoc` là của lượt này; đổi tên không được thì bước đó không đo và màn hình nói rõ. Riêng `click-test.json` chưa đo xong (không có `points`) thì không đổi tên đè lên `click-test-truoc.json`, `do-tu-dong.json` ghi lại ở `notes`; nếu lượt này không tới bước 4 thì file dở đó vẫn còn. `report` cũ do `--measure` tự giữ thành `report-truoc`. `do-tu-dong.json` ghi giờ UTC bắt đầu, kết thúc, kiểu đo, đã dừng hay chưa, trạng thái và câu kết quả từng bước; ghi sau mỗi bước, bị tắt ngang thì `finishedAtUtc` là `null`. Checklist tự lưu sau khoảng nửa giây và khi đóng app, mở lại thì nạp lại. File đang bị chương trình khác giữ thì app thử lại, báo lỗi ở đáy cửa sổ và giữ câu trả lời để ghi sau. Lúc mở app mà không đọc được `checklist.json` thì app không ghi đè và nói câu trả lời sẽ không được lưu; hết nguyên nhân thì lần sửa tiếp theo đọc lại file cũ, gộp vào rồi lưu. Ô gõ thử lưu theo chữ đang có trong ô: trống thì không có kết quả, khác câu mẫu (kể cả gõ dở) là "không khớp". File `checklist.json` hỏng được đổi tên thành `checklist-hong-<số>.json`. Checklist kèm hệ điều hành, cỡ và tỉ lệ màn hình, giờ UTC; không kèm tên máy, tên người dùng hay đường dẫn. Ghi chú được lưu nguyên văn.
@@ -31,7 +32,7 @@ Trong thư mục có `report.md`, `report.json`, `foreground.json`, `capture.jso
 
 **Giới hạn:**
 
-- `report.json` là ngoại lệ: bước đo hai cách không chạy được thì `report` cũ còn nguyên tên; xem `do-tu-dong.json`.
+- `report.json` là ngoại lệ: bước đo đầu tiên không chạy được thì `report` cũ còn nguyên tên; xem `do-tu-dong.json`.
 - Dừng giữa chừng thì thư mục tạm `fudy-p0-foreground-*` hay `fudy-measure-profile-*` có thể bị bỏ lại.
 - Bước độ trễ ô ghi nhanh để lại thư mục `fudy-p0-decoy` (hồ sơ webview của cửa sổ đóng vai app khác) trong thư mục tạm của máy; xóa tay được.
 - Đang thử nhận biết app, hai cửa sổ thử liên tục giành tiêu điểm, có thể phải bấm "Dừng" hơn một lần.
@@ -39,24 +40,39 @@ Trong thư mục có `report.md`, `report.json`, `foreground.json`, `capture.jso
 - Cách B che cả màn hình; trên Linux không có compositor, lúc đo sẽ không thấy tiến độ.
 - Linux: thư viện phím tắt (global-hotkey 0.8) không gửi ngay lệnh nhả phím, app phải gọi nhả hai lần.
 - Mở hai bản app cùng lúc thì chúng ghi đè checklist của nhau.
-- Chưa thử trên Windows thật.
+- Phần hai lớp mới chạy `--click-test` ba lượt và `--measure` một lượt trên một máy Windows thật, và thử tay một phần. Những gì đã thử ở máy thật xem [báo cáo P0](../../docs/10-bao-cao-p0.md).
 
-## Hai cách dựng note
+## Các cách dựng note
 
 - **A (`windows`):** mỗi note một cửa sổ trong suốt, không viền, không bóng của hệ điều hành, không lên thanh tác vụ, luôn nằm trên.
 - **B (`overlay`):** mỗi màn hình có note thì có một lớp phủ trong suốt đúng bằng vùng làm việc (chừa thanh tác vụ), chứa các note của màn hình đó.
+- **B hai lớp (`layers`):** như B nhưng mỗi màn hình có hai lớp phủ, xem [Hai lớp](#hai-lớp-fudy-37).
 
-Hai cách dùng chung HTML, CSS, JS và chung cách xếp chỗ. `--notes` nhận từ 1 đến 30; note được chia lần lượt cho các màn hình.
+Các cách dùng chung HTML, CSS, JS và chung cách xếp chỗ. `--notes` nhận từ 1 đến 30; note được chia lần lượt cho các màn hình.
 
 **Đóng note:** nhấn Esc khi một note hoặc cửa sổ điều khiển đang nhận phím, hoặc bấm "Đóng note". Chạy bằng `--scene` thì đóng hết note là thoát app; cũng có thể đóng từng cửa sổ bằng Alt+F4, hoặc Ctrl+C ở terminal (bản release trên Windows không nhận Ctrl+C). Đóng cửa sổ điều khiển thì app thoát.
 
 Esc chỉ có tác dụng khi note đang nhận phím đã tải xong. Trên Linux không GPU, với 30 note ở cách A, việc này có thể mất khoảng 20 s; cần kiểm tra lại trên Windows.
 
-Khi mở note từ cửa sổ điều khiển, cửa sổ này được đưa lên trên note ở cả hai cách. Bấm vào note thì note (ở cách B là cả lớp phủ) có thể che lại nó; khi ấy nhấn Esc để đóng.
+Khi mở note từ cửa sổ điều khiển, cửa sổ này được đưa lên trên note ở mọi cách. Bấm vào note thì note (ở cách B là cả lớp phủ) có thể che lại nó; khi ấy nhấn Esc để đóng.
+
+## Hai lớp (FUDY-37)
+
+Thử [ADR 0009](../../docs/adr/0009-cach-dung-cua-so-note.md): lớp **ghim** luôn ở trên, lớp **thường** là cửa sổ bình thường nên app khác che được; bấm một note trong đó thì cả nhóm nổi lên, vẫn dưới lớp ghim. Lúc mở, note số lẻ (Note 1, 3, …) được ghim. Cả hai lớp được tạo sẵn cho mỗi màn hình có note, kể cả lớp đang trống. Trên Windows mọi cửa sổ note có `WS_EX_TOOLWINDOW`, nên không vào Alt+Tab.
+
+Nút **Ghim** ở chân note chuyển note sang lớp kia: Rust nâng lớp thường (nếu là đích) mà không trao tiêu điểm, trang đích vẽ note, chờ vẽ xong rồi trang nguồn mới bỏ note. Nhờ vậy note không nháy và không mất nếu trang đích chậm hay hỏng.
+
+**Giới hạn:**
+
+- Trang đích không bao giờ trả lời thì note vẫn ở trên màn hình nhưng nút của nó đứng ở trạng thái tắt, màu có thể không khớp lớp; đóng rồi mở lại note.
+- Chưa kéo được note sang màn hình khác; hai lớp chiếm thêm bộ nhớ (xem phép đo).
+- Linux: hai lớp thấp hơn vùng làm việc 2 px, vì openbox coi cửa sổ to bằng màn hình là toàn màn hình và đè lớp thường lên lớp ghim.
+- macOS chưa nâng được lớp thường và chưa bấm xuyên.
+- Trên một máy Windows thật (một màn hình, tỉ lệ 100%): sau hai lần Win+D, note ghim và một note bỏ ghim vẫn hiện, còn note bỏ ghim kia bị app khác che; bấm vào nhóm thì nó vẫn **không** nổi lên, vì Windows vẫn coi lớp thường là cửa sổ đang hoạt động. Mỗi cú bấm note giờ tự nâng cả lớp thường (`raise_layer`); chạy lại trên cùng máy thì cả nhóm nổi lên. Trong một lần chạy, lớp thường bị che kín vẫn vẽ kịp khi bỏ ghim; lúc đó trang báo `visible`, tức WebView2 không coi nó là ẩn. Tỉ lệ khác và nhiều màn hình chưa thử.
 
 ## Bấm xuyên
 
-Ở cả hai cách, chỉ tờ giấy nhận chuột. Bấm vào vùng bóng, góc cong trong suốt hay khoảng trống giữa các note thì trúng cửa sổ bên dưới. Giao diện lấy đúng đường viền giấy đã vẽ (`ui/scene.js`) gửi cho Rust, nên hai nơi không lệch nhau. Cửa sổ vừa mở, chưa gửi đường viền, thì không chặn chuột ở đâu cả (trừ macOS). Ở cách B, trong lúc đang kéo một note thì cả lớp phủ nhận chuột, tới khi đường viền mới đến nơi sau lúc thả; nhờ vậy cú bấm ngay sau khi thả không rơi xuống cửa sổ bên dưới.
+Ở mọi cách, chỉ tờ giấy nhận chuột. Bấm vào vùng bóng, góc cong trong suốt hay khoảng trống giữa các note thì trúng cửa sổ bên dưới. Giao diện lấy đúng đường viền giấy đã vẽ (`ui/scene.js`) gửi cho Rust, nên hai nơi không lệch nhau. Cửa sổ vừa mở, chưa gửi đường viền, thì không chặn chuột ở đâu cả (trừ macOS). Ở cách B, trong lúc đang kéo một note thì cả lớp phủ nhận chuột, tới khi đường viền mới đến nơi sau lúc thả; nhờ vậy cú bấm ngay sau khi thả không rơi xuống cửa sổ bên dưới.
 
 **Lấy lại phím để nhấn Esc:** bấm xuống cửa sổ bên dưới thì phím đi theo cửa sổ đó. Bấm vào một tờ giấy rồi nhấn Esc, hoặc dùng "Đóng note" ở cửa sổ điều khiển.
 
@@ -66,9 +82,11 @@ Khi mở note từ cửa sổ điều khiển, cửa sổ này được đưa l�
 | Windows | Hook chuột mức thấp (`WH_MOUSE_LL`, luồng riêng) bật tắt `WS_EX_TRANSPARENT` trên cửa sổ luôn có `WS_EX_LAYERED`, khi con trỏ qua mép giấy. Đang giữ nút chuột thì không đổi. Máy nghỉ thì hook không chạy |
 | macOS   | Chưa làm: cả cửa sổ vẫn nhận chuột, lớp phủ B vẫn chặn desktop (bấm vào màn hình một lần rồi nhấn Esc để đóng)                                                                                             |
 
-**Tự thử:** `--click-test <thư mục ra>` mở một cửa sổ nền (tiến trình thứ hai) rồi bấm giả lập vào giữa giấy, vùng bóng, góc cong, khoảng trống, ở cả hai cách, và ghi cửa sổ thật sự nhận vào `click-test.json`. Mã thoát khác 0 nếu có điểm sai hoặc không thử được. Windows dùng `SendInput`; Linux X11 cần `xdotool`; macOS không thử được. Không chạm chuột trong lúc chạy.
+**Tự thử:** `--click-test <thư mục ra>` mở một cửa sổ nền (tiến trình thứ hai) rồi bấm giả lập vào giữa giấy, vùng bóng, góc cong, khoảng trống, ở cả ba cách, và ghi cửa sổ thật sự nhận vào `click-test.json`. Với hai lớp còn thử: app khác che lớp thường, bấm để nhóm nổi lên, thứ tự chồng, đổi ghim (đọc liên tục một điểm trên giấy để bắt nháy), bỏ ghim cả khi app khác che kín lớp thường (ghi ở `painted by` trang đích vẽ kịp theo khung hình hay phải chờ hẹn giờ 200 ms), và trên Windows thêm thanh tác vụ/Alt+Tab và Win+D. Lúc đổi ghim, điểm trên giấy được đọc tới khi trang đích báo đã vẽ (tối đa 5 giây); hai lần đọc cách nhau quá 50 ms, hoặc trang đích không báo, thì điểm đó ghi `notTried`. Win+D chỉ được tính khi cửa sổ nền cạnh các note biến mất khỏi màn hình; không thấy nó biến đi, trở lại hay lên trước thì các điểm sau ghi `notTried` kèm lý do, và không nhấn tiếp. U2 nằm ở nửa màn hình không có cửa sổ nền, nên chỉ được bấm khi còn thấy giấy của nó (không thấy thì tính là sai). Mục `observed` chỉ để ghi lại, không chấm. Mã thoát khác 0 nếu có điểm sai hoặc không thử được. Linux không bật compositor thì các điểm đọc màu màn hình được ghi `skipped`, không tính là sai. Windows dùng `SendInput`; Linux X11 cần `xdotool`; macOS không thử được. Không chạm chuột, bàn phím trong lúc chạy.
 
-**Phải thử trên máy thật:** tỉ lệ 150%, 200%, tọa độ âm và hai màn hình khác tỉ lệ trên Windows mới chỉ có unit test (Linux đã chạy tỉ lệ 200% trên màn hình ảo). Trên Windows còn phải xem: note có mất hình hay nháy không; cảm ứng và bút (cú chạm không rê chuột trước); cửa sổ chạy quyền quản trị.
+**Trước khi chạy trên Windows:** lưu việc đang làm, đóng hoặc thu nhỏ các app khác. Bước này bấm chuột thật và nhấn Win+D, mọi cửa sổ bị thu nhỏ và có thể vẫn còn thu nhỏ khi xong.
+
+**Phải thử trên máy thật:** bấm xuyên ở tỉ lệ 150%, 200%, tọa độ âm và hai màn hình khác tỉ lệ trên Windows mới chỉ có unit test (Linux đã chạy tỉ lệ 200% trên màn hình ảo). Trên Windows còn phải xem: note có mất hình hay nháy không; cảm ứng và bút (cú chạm không rê chuột trước); cửa sổ chạy quyền quản trị.
 
 **Khi app bị treo:** trên Windows, chuột cả máy có thể giật nhẹ lúc con trỏ qua mép giấy (mỗi lần chờ tối đa 50 ms, rồi nghỉ 500 ms mới hỏi lại), và note chưa đổi trạng thái cho đến lần di hoặc nhấn chuột sau khi app trả lời lại.
 
@@ -93,19 +111,19 @@ Nếu một cửa sổ note không vẽ được, app đóng mọi note, ghi l�
 
 Giao diện là HTML, CSS, JS tĩnh trong `ui/`, được nhúng vào file chạy lúc build. Kiểu giấy lấy từ [bản mẫu](../../design/prototype/index.html); `ui/grain.png` là vân nhám do đoạn vẽ của bản mẫu tạo ra, thu về 420 px.
 
-## Đo hai cách
+## Đo một lớp và hai lớp
 
 ```bash
 cargo run --release -- --measure <thư mục ra>           # đủ: 1, 10, 30 note, mỗi trường hợp 3 lần, vài phút
 cargo run --release -- --measure <thư mục ra> --quick   # rút gọn cho CI: 1, 10 note, 1 lần, đo ngắn
 ```
 
-Lệnh ghi `report.md` (bảng A so với B, đối chiếu chỉ tiêu ở [tài liệu 05](../../docs/05-yeu-cau-cong-nghe.md), cách đo) và `report.json` (từng lần đo). Báo cáo không chứa tên máy, tên người dùng hay đường dẫn. Mỗi lần đo mở note thật trong một tiến trình mới, nên **đừng đụng chuột, bàn phím khi đang đo**, và đóng các app khác. Mã thoát khác 0 nếu có trường hợp không lần nào đo được thời gian mở, RAM hoặc CPU. Trên Linux không có màn hình thì chạy qua `xvfb-run -a dbus-run-session --`.
+Lệnh ghi `report.md` (bảng một lớp so với hai lớp, cách A đã bị loại nên không đo nữa; đối chiếu chỉ tiêu ở [tài liệu 05](../../docs/05-yeu-cau-cong-nghe.md), cách đo) và `report.json` (từng lần đo). Báo cáo không chứa tên máy, tên người dùng hay đường dẫn. Mỗi lần đo mở note thật trong một tiến trình mới, nên **đừng đụng chuột, bàn phím khi đang đo**, và đóng hoặc thu nhỏ các app khác: lớp thường bị che hoàn toàn thì ngừng vẽ và số đẹp hơn thật, nên trang nào bị ẩn thì lần đo đó tính là hỏng. Mã thoát khác 0 nếu có trường hợp không lần nào đo được thời gian mở, RAM hoặc CPU. Trên Linux không có màn hình thì chạy qua `xvfb-run -a dbus-run-session --`.
 
 **Đọc số cho đúng:**
 
 - Đây là **mở nóng** (app vừa chạy trước đó), không phải lần mở đầu tiên sau khi bật máy.
-- **Bộ nhớ của card đồ họa không được tính**; lớp phủ (cách B) có thể được lợi.
+- **Bộ nhớ của card đồ họa không được tính**; lớp phủ, nhất là hai lớp, có thể tốn thêm ở đó mà số đo không thấy.
 - Trong lúc đo phải **tắt chế độ ngủ và khóa màn hình, cắm sạc**, không đụng chuột, bàn phím, không mở app khác.
 - Đóng một note giữa lúc đo thì lần đó tính là hỏng. Dừng phép đo giữa chừng thì báo cáo ghi "CHƯA ĐO XONG" và không kết luận gì.
 - Đo lại vào cùng thư mục thì báo cáo đã xong của lần trước được đổi tên thành `report-truoc`, chỉ giữ một lần gần nhất.

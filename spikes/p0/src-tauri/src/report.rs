@@ -8,7 +8,7 @@ use serde::Serialize;
 
 use crate::procs::Member;
 
-pub const SCHEMA_VERSION: u32 = 1;
+pub const SCHEMA_VERSION: u32 = 2;
 const MIB: f64 = 1024.0 * 1024.0;
 
 /// A figure, or why there is none. Never zero in place of unknown.
@@ -295,7 +295,8 @@ pub fn utc_time(time: SystemTime) -> String {
 fn approach_name(approach: &str) -> &str {
     match approach {
         "windows" => "A (mỗi note một cửa sổ)",
-        "overlay" => "B (lớp phủ)",
+        "overlay" => "B một lớp",
+        "layers" => "B hai lớp",
         other => other,
     }
 }
@@ -482,7 +483,7 @@ fn write_markdown(out: &mut String, report: &Report) -> std::fmt::Result {
         Metric::Value(v) => number(*v, 0),
         Metric::Missing { unmeasured } => format!("không đo được ({unmeasured})"),
     };
-    writeln!(out, "# Số đo P0: hai cách dựng note\n")?;
+    writeln!(out, "# Số đo P0: lớp phủ một lớp và hai lớp\n")?;
     if !report.complete {
         writeln!(
             out,
@@ -495,7 +496,7 @@ fn write_markdown(out: &mut String, report: &Report) -> std::fmt::Result {
     if report.quick {
         writeln!(
             out,
-            "> **Đây là bản RÚT GỌN** (ít note, một lượt, chờ ngắn) để kiểm tra phép đo còn chạy. Không dùng để chọn cách A hay B.\n"
+            "> **Đây là bản RÚT GỌN** (ít note, một lượt, chờ ngắn) để kiểm tra phép đo còn chạy. Không dùng để kết luận.\n"
         )?;
     }
     writeln!(
@@ -519,7 +520,7 @@ fn write_markdown(out: &mut String, report: &Report) -> std::fmt::Result {
     )?;
     writeln!(
         out,
-        "- **Bộ nhớ của card đồ họa không được tính.** Cách B (lớp phủ cả màn hình) có thể được lợi vì điều này."
+        "- **Bộ nhớ của card đồ họa không được tính.** Lớp phủ cả màn hình, nhất là hai lớp, có thể tốn thêm ở đó mà số đo không thấy."
     )?;
     writeln!(
         out,
@@ -557,7 +558,7 @@ fn write_markdown(out: &mut String, report: &Report) -> std::fmt::Result {
         writeln!(out, "| WEBKIT_DISABLE_DMABUF_RENDERER | đang đặt |")?;
     }
 
-    writeln!(out, "\n## A so với B\n")?;
+    writeln!(out, "\n## Một lớp so với hai lớp\n")?;
     writeln!(
         out,
         "Mỗi ô là trung vị, trong ngoặc là nhỏ nhất–lớn nhất. Nhỏ hơn là tốt hơn.\n"
@@ -579,7 +580,7 @@ fn write_markdown(out: &mut String, report: &Report) -> std::fmt::Result {
         "| --- | --- | --- | --- | --- | --- |{second_rule} --- | --- |"
     )?;
     let mut cases: Vec<&Case> = report.summary.iter().collect();
-    cases.sort_by_key(|c| (c.notes, c.approach != "windows"));
+    cases.sort_by_key(|c| (c.notes, c.approach != "overlay"));
     for c in cases {
         if c.attempted == 0 {
             let empty = " chưa chạy |".repeat(if windows { 7 } else { 6 });
@@ -619,7 +620,7 @@ fn write_markdown(out: &mut String, report: &Report) -> std::fmt::Result {
     writeln!(out, "\n## Đối chiếu chỉ tiêu tạm ở tài liệu 05\n")?;
     writeln!(
         out,
-        "| Mã | Chỉ tiêu | Số note | Dưới mức | Cách A | Cách B |"
+        "| Mã | Chỉ tiêu | Số note | Dưới mức | B một lớp | B hai lớp |"
     )?;
     writeln!(out, "| --- | --- | --- | --- | --- | --- |")?;
     for t in &targets(report) {
@@ -631,8 +632,8 @@ fn write_markdown(out: &mut String, report: &Report) -> std::fmt::Result {
             t.notes,
             number(t.limit, if t.limit < 10.0 { 1 } else { 0 }),
             t.unit,
-            verdict(t, report, "windows"),
             verdict(t, report, "overlay"),
+            verdict(t, report, "layers"),
         )?;
     }
     writeln!(
@@ -822,18 +823,18 @@ mod tests {
     #[test]
     fn a_failed_run_keeps_the_others_and_an_empty_case_fails_the_whole() {
         let runs = [
-            run("windows", 10, Some(100.0)),
-            run("windows", 10, None),
+            run("overlay", 10, Some(100.0)),
             run("overlay", 10, None),
+            run("layers", 10, None),
         ];
-        let one = summarize(&[("windows", 10)], &runs);
+        let one = summarize(&[("overlay", 10)], &runs);
         assert_eq!((one[0].attempted, one[0].completed), (2, 1));
         assert!(all_measured(&one, "linux"));
-        let both = summarize(&[("windows", 10), ("overlay", 10)], &runs);
+        let both = summarize(&[("overlay", 10), ("layers", 10)], &runs);
         assert!(!all_measured(&both, "linux"));
-        let mut no_cpu = run("windows", 10, Some(100.0));
+        let mut no_cpu = run("overlay", 10, Some(100.0));
         no_cpu.cpu_percent_of_one_core = Metric::missing("x");
-        let no_cpu = summarize(&[("windows", 10)], &[no_cpu]);
+        let no_cpu = summarize(&[("overlay", 10)], &[no_cpu]);
         assert!(!all_measured(&no_cpu, "linux"));
         assert!(all_measured(&no_cpu, "macos"));
         // `one` has no private working set.
@@ -881,7 +882,7 @@ mod tests {
                 monitor_scales: vec![1.5],
                 webkit_dmabuf_disabled: false,
             },
-            summary: summarize(&[("windows", 10), ("overlay", 10)], &runs),
+            summary: summarize(&[("overlay", 10), ("layers", 10)], &runs),
             runs,
         }
     }
@@ -897,7 +898,7 @@ mod tests {
         let report = report(
             "linux",
             false,
-            vec![run("windows", 10, Some(100.0)), run("overlay", 10, None)],
+            vec![run("overlay", 10, Some(100.0)), run("layers", 10, None)],
         );
         assert_contains(
             &markdown(&report),
@@ -906,7 +907,7 @@ mod tests {
                 "card đồ họa",
                 "cắm sạc",
                 "1 màn hình, tỉ lệ 150%",
-                "| 10 | B (lớp phủ) | 0/1 | không đo được |",
+                "| 10 | B hai lớp | 0/1 | không đo được |",
                 "RAM, tính cả tiến trình con (PSS)",
                 "100 MB: đạt",
                 "Bắt đầu đo: 2026-01-31 23:59 UTC",
@@ -928,11 +929,24 @@ mod tests {
     }
 
     #[test]
+    fn a_covered_layer_is_given_as_the_reason() {
+        let mut covered = run("layers", 10, None);
+        covered.failure = Some(crate::measure::HIDDEN_REASON.to_string());
+        assert_contains(
+            &markdown(&report("linux", false, vec![covered])),
+            &[&format!(
+                "- B hai lớp, 10 note, lượt 1: {}",
+                crate::measure::HIDDEN_REASON
+            )],
+        );
+    }
+
+    #[test]
     fn a_quick_report_gives_no_verdict() {
         let text = markdown(&report(
             "linux",
             true,
-            vec![run("windows", 10, Some(100.0))],
+            vec![run("overlay", 10, Some(100.0))],
         ));
         assert_contains(&text, &["RÚT GỌN", "100 MB: bản rút gọn, không kết luận"]);
         assert!(
@@ -952,11 +966,11 @@ mod tests {
             ("windows", 0.04, "sát ngưỡng"),
             ("windows", 1.0, "KHÔNG đạt"),
         ] {
-            let mut one = run("windows", 10, Some(100.0));
+            let mut one = run("overlay", 10, Some(100.0));
             one.cpu_percent_of_one_core = Metric::Value(cpu);
             let report = report(os, false, vec![one]);
             let cpu_target = targets(&report).pop();
-            let said = cpu_target.map(|t| verdict(&t, &report, "windows"));
+            let said = cpu_target.map(|t| verdict(&t, &report, "overlay"));
             assert!(
                 said.as_ref().is_some_and(|s| s.contains(expected)),
                 "{os} {cpu}: {said:?}"
@@ -966,7 +980,7 @@ mod tests {
 
     #[test]
     fn windows_judges_both_memory_figures_by_name() {
-        let mut one = run("windows", 10, Some(400.0));
+        let mut one = run("overlay", 10, Some(400.0));
         one.private_working_set_mb = Some(Metric::Value(200.0));
         assert_contains(
             &markdown(&report("windows", false, vec![one])),
@@ -979,7 +993,7 @@ mod tests {
 
     #[test]
     fn an_unfinished_report_says_so_and_judges_nothing() {
-        let mut report = report("linux", false, vec![run("windows", 10, Some(100.0))]);
+        let mut report = report("linux", false, vec![run("overlay", 10, Some(100.0))]);
         report.planned_runs = 6;
         report.complete = false;
         let text = markdown(&report);
@@ -988,7 +1002,7 @@ mod tests {
             &[
                 "**CHƯA ĐO XONG: 1/6 lần",
                 "100 MB: chưa đo xong, không kết luận",
-                "| 10 | B (lớp phủ) | chưa chạy | chưa chạy |",
+                "| 10 | B hai lớp | chưa chạy | chưa chạy |",
                 "| chưa chạy |\n",
             ],
         );
@@ -1000,7 +1014,7 @@ mod tests {
 
     #[test]
     fn rounds_on_both_sides_of_a_limit_are_undecided() {
-        let rounds = |values: [f64; 3]| values.map(|mb| run("windows", 10, Some(mb))).to_vec();
+        let rounds = |values: [f64; 3]| values.map(|mb| run("overlay", 10, Some(mb))).to_vec();
         for (values, expected) in [
             ([280.0, 290.0, 310.0], "290 MB: sát ngưỡng, chưa kết luận"),
             ([290.0, 310.0, 320.0], "310 MB: sát ngưỡng, chưa kết luận"),

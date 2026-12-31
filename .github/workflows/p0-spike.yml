@@ -46,7 +46,7 @@ jobs:
         # GTK waits for the desktop portal on the session bus. The runner's own bus starts the
         # portal outside Xvfb, where it hangs; a private bus starts it inside.
         run: |
-          for scene in "" "--scene windows --notes 10" "--scene overlay --notes 10"; do
+          for scene in "" "--scene windows --notes 10" "--scene overlay --notes 10" "--scene layers --notes 10"; do
             echo "smoke $scene"
             xvfb-run -a dbus-run-session -- target/release/fudy-p0-spike --smoke $scene
           done
@@ -104,7 +104,7 @@ jobs:
       - name: Windows open
         timeout-minutes: 3
         run: |
-          for scene in "" "--scene windows --notes 10" "--scene overlay --notes 10"; do
+          for scene in "" "--scene windows --notes 10" "--scene overlay --notes 10" "--scene layers --notes 10"; do
             echo "smoke $scene"
             target/release/fudy-p0-spike --smoke $scene
           done
@@ -131,7 +131,7 @@ jobs:
         # The release build is a GUI program, so the shell has to be told to wait for it.
         # Start-Process -Wait would also wait for WebView2 processes that outlive the app.
         run: |
-          foreach ($scene in '', '--scene windows --notes 10', '--scene overlay --notes 10') {
+          foreach ($scene in '', '--scene windows --notes 10', '--scene overlay --notes 10', '--scene layers --notes 10') {
             Write-Host "smoke $scene"
             $app = Start-Process target/release/fudy-p0-spike.exe -ArgumentList "--smoke $scene" -PassThru
             $null = $app.Handle # Without this, ExitCode stays empty.
@@ -140,7 +140,11 @@ jobs:
           }
       - name: Click through
         timeout-minutes: 5
+        # After Win+D twice the runner's own console would lie over the notes, and
+        # the test needs one left to click. By hand, too, other apps go first.
         run: |
+          (New-Object -ComObject Shell.Application).MinimizeAll()
+          Start-Sleep -Seconds 2
           $app = Start-Process target/release/fudy-p0-spike.exe -ArgumentList "--click-test click-test" -PassThru
           $null = $app.Handle
           if (-not $app.WaitForExit(240000)) { $app.Kill($true); throw 'the click test did not finish' }

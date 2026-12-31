@@ -70,7 +70,7 @@ impl Step {
 
     fn name(self) -> &'static str {
         match self {
-            Self::Measure => "Đo hai cách dựng note",
+            Self::Measure => "Đo một lớp và hai lớp",
             Self::Foreground => "Nhận biết app đang ở trên cùng",
             Self::Capture => "Độ trễ ô ghi nhanh",
             Self::Click => "Thử bấm xuyên",
@@ -253,7 +253,13 @@ impl Record {
 /// Says a line of `--measure` in words for the user. `done` counts its runs.
 fn translate(line: &str, done: &mut usize, total: usize) -> Option<String> {
     let rest = line.strip_prefix("measure: ")?;
-    let approach = |name: &str| if name == "overlay" { "B" } else { "A" };
+    let approach = |name: &str| {
+        if name == "layers" {
+            "hai lớp"
+        } else {
+            "một lớp"
+        }
+    };
     if let Some(name) = rest.strip_prefix("warm-up, ") {
         return Some(format!("Chạy làm nóng, cách {}", approach(name)));
     }
@@ -786,6 +792,7 @@ mod tests {
         };
         assert!(click(Value::Null, json!({ "passed": false })));
         assert!(!click(Value::Null, json!({ "notTried": "no gap" })));
+        assert!(click(Value::Null, json!({ "observed": {} })));
         assert!(!click(json!("the test did not finish"), json!({})));
         let capture = |complete: bool, misses: u32| {
             let report =
@@ -803,15 +810,15 @@ mod tests {
         let mut say = |line| translate(line, &mut done, 6);
         assert_eq!(
             say("measure: warm-up, overlay").as_deref(),
-            Some("Chạy làm nóng, cách B")
+            Some("Chạy làm nóng, cách một lớp")
         );
         assert_eq!(
-            say("measure: round 1, windows, 10 note(s)").as_deref(),
-            Some("Lần đo 1/6: cách A, 10 note")
+            say("measure: round 1, layers, 10 note(s)").as_deref(),
+            Some("Lần đo 1/6: cách hai lớp, 10 note")
         );
         assert_eq!(
             say("measure: round 1, overlay, 1 note(s)").as_deref(),
-            Some("Lần đo 2/6: cách B, 1 note")
+            Some("Lần đo 2/6: cách một lớp, 1 note")
         );
         assert!(say("measure: failed: something").is_some());
         assert_eq!(say("(app:1): Gtk-WARNING **"), None);

@@ -9,6 +9,8 @@ use crate::shape::Polygon;
 mod linux;
 #[cfg(target_os = "linux")]
 use linux as system;
+#[cfg(target_os = "linux")]
+pub use linux::{has_compositor, screen_pixel, stacked_titles};
 
 // Unsafe is allowed here and in two other modules: Win32 has no safe interface.
 #[cfg(windows)]
@@ -17,7 +19,7 @@ mod windows;
 #[cfg(windows)]
 use windows as system;
 #[cfg(windows)]
-pub use windows::{click, screen_pixel};
+pub use windows::{click, press_win_d, screen_pixel, stack_places, window_state};
 
 #[cfg(not(any(target_os = "linux", windows)))]
 mod system {
@@ -29,6 +31,27 @@ mod system {
     pub fn show_let_through(window: &tauri::WebviewWindow, _: bool) -> Result<(), String> {
         window.show().map_err(|e| e.to_string())
     }
+
+    pub fn raise(_: &tauri::WebviewWindow) -> Result<(), String> {
+        Ok(())
+    }
+}
+
+/// What Windows says of a window, for the click test.
+#[cfg(windows)]
+#[derive(Debug, serde::Serialize)]
+pub struct WindowState {
+    pub tool_window: bool,
+    pub app_window: bool,
+    pub visible: bool,
+    pub iconic: bool,
+    pub in_front: bool,
+}
+
+/// Puts a window of the app above the others that are not always on top,
+/// without giving it the keyboard. Call on the main thread.
+pub fn raise(window: &WebviewWindow) -> Result<(), String> {
+    system::raise(window)
 }
 
 /// Shows a new window that lets every click through: it draws nothing yet, and

@@ -29,11 +29,12 @@ Dùng **B, hai lớp** cho mỗi màn hình có note:
 - Mất: note bỏ ghim không xen riêng lẻ giữa các cửa sổ khác được.
 - Mất: phải tự lo việc kéo note sang màn hình khác và mô tả note cho trình đọc màn hình.
 - Mất: một lớp hỏng thì mọi note trong lớp đó cùng mất, phải tự dựng lại lớp.
-- **Rủi ro:** lớp thường chưa được thử ở P0; chưa đo RAM và thời gian mở khi có đủ hai lớp.
+- Đã thử hai lớp trên một máy Windows thật: đạt thời gian mở, RAM, CPU, và cách nổi lên theo nhóm. Số đo ở [báo cáo P0](../10-bao-cao-p0.md#hai-lớp).
+- Mất: app che hết note bỏ ghim thì không còn note nào để bấm. Gọi lại bằng ẩn, hiện tất cả (F-SYS-02).
 - **Rủi ro:** macOS chưa có bấm xuyên cho lớp phủ, phải giải quyết ở P6.
 
 **Đường lùi:** lớp thường khó dùng hoặc quá nặng thì note bỏ ghim dùng cửa sổ riêng như A, note ghim vẫn ở B. Khi đó bỏ ghim nhiều note sẽ gặp lại giới hạn của A.
 
 ## Xem lại khi
 
-Thử lớp thường ở đầu P1 không đạt, hoặc người dùng than phiền về note bỏ ghim đi theo nhóm.
+Đo trên máy tham chiếu không đạt, hoặc người dùng than phiền về note bỏ ghim đi theo nhóm.

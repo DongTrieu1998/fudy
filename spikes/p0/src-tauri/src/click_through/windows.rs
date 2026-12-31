@@ -18,19 +18,24 @@ use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, POINT, WPARAM}
 use windows::Win32::Graphics::Gdi::{CLR_INVALID, ClientToScreen, GetDC, GetPixel, ReleaseDC};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    GetAsyncKeyState, INPUT, INPUT_0, INPUT_MOUSE, MOUSE_EVENT_FLAGS, MOUSEEVENTF_ABSOLUTE,
-    MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP, MOUSEEVENTF_MOVE, MOUSEEVENTF_VIRTUALDESK,
-    MOUSEINPUT, SendInput, VK_LBUTTON, VK_MBUTTON, VK_RBUTTON, VK_XBUTTON1, VK_XBUTTON2,
+    GetAsyncKeyState, INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBD_EVENT_FLAGS, KEYBDINPUT,
+    KEYEVENTF_KEYUP, MOUSE_EVENT_FLAGS, MOUSEEVENTF_ABSOLUTE, MOUSEEVENTF_LEFTDOWN,
+    MOUSEEVENTF_LEFTUP, MOUSEEVENTF_MOVE, MOUSEEVENTF_VIRTUALDESK, MOUSEINPUT, SendInput,
+    VIRTUAL_KEY, VK_D, VK_LBUTTON, VK_LWIN, VK_MBUTTON, VK_RBUTTON, VK_XBUTTON1, VK_XBUTTON2,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    CallNextHookEx, GWL_EXSTYLE, GetCursorPos, GetMessageW, GetSystemMetrics, GetWindowLongW,
-    HC_ACTION, LWA_ALPHA, MSG, MSLLHOOKSTRUCT, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN,
-    SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN, SMTO_ABORTIFHUNG, SMTO_BLOCK, SW_SHOW, SW_SHOWNOACTIVATE,
-    SendMessageTimeoutW, SetLayeredWindowAttributes, SetWindowLongW, SetWindowsHookExW, ShowWindow,
+    CallNextHookEx, FindWindowW, GW_HWNDNEXT, GWL_EXSTYLE, GetCursorPos, GetForegroundWindow,
+    GetMessageW, GetSystemMetrics, GetTopWindow, GetWindow, GetWindowLongW, HC_ACTION, HWND_TOP,
+    IsIconic, IsWindowVisible, LWA_ALPHA, MSG, MSLLHOOKSTRUCT, SM_CXVIRTUALSCREEN,
+    SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN, SMTO_ABORTIFHUNG, SMTO_BLOCK,
+    SW_SHOW, SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SendMessageTimeoutW,
+    SetLayeredWindowAttributes, SetWindowLongW, SetWindowPos, SetWindowsHookExW, ShowWindow,
     WH_MOUSE_LL, WM_LBUTTONDOWN, WM_MBUTTONDOWN, WM_NULL, WM_RBUTTONDOWN, WM_XBUTTONDOWN,
-    WS_EX_LAYERED, WS_EX_TRANSPARENT,
+    WS_EX_APPWINDOW, WS_EX_LAYERED, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT,
 };
+use windows::core::PCWSTR;
 
+use super::WindowState;
 use crate::shape::{self, Polygon};
 
 /// The note windows, by handle, and their papers. Never locked while a window is
@@ -53,6 +58,7 @@ const BUSY_PAUSE: Duration = Duration::from_millis(500);
 /// always on top) would hide the window.
 pub fn show_let_through(window: &WebviewWindow, focus: bool) -> Result<(), String> {
     let handle = window.hwnd().map_err(|e| e.to_string())?.0;
+    leave_switchers(HWND(handle as *mut _));
     let applied = apply(window, Vec::new());
     let how = if focus { SW_SHOW } else { SW_SHOWNOACTIVATE };
     // Shown even if that failed: a note that blocks clicks beats none at all.
@@ -60,6 +66,116 @@ pub fn show_let_through(window: &WebviewWindow, focus: bool) -> Result<(), Strin
     // says whether the window was visible before.
     let _ = unsafe { ShowWindow(HWND(handle as *mut _), how) };
     applied
+}
+
+/// Keeps a note window out of Alt+Tab. `skip_taskbar` of the window library
+/// only removes the taskbar button. Set while the window is hidden, which is when
+/// the shell takes notice; later switches of the style start from what they read.
+fn leave_switchers(window: HWND) {
+    // SAFETY: the handle is that of a window which is alive.
+    unsafe {
+        let style = GetWindowLongW(window, GWL_EXSTYLE);
+        let tool = (style | WS_EX_TOOLWINDOW.0 as i32) & !(WS_EX_APPWINDOW.0 as i32);
+        SetWindowLongW(window, GWL_EXSTYLE, tool);
+    }
+}
+
+/// Puts a window above the others that are not always on top, without giving
+/// it the keyboard.
+pub fn raise(window: &WebviewWindow) -> Result<(), String> {
+    let handle = window.hwnd().map_err(|e| e.to_string())?.0;
+    // SAFETY: the handle is that of a window which is alive; only its place in
+    // the stack changes.
+    unsafe {
+        SetWindowPos(
+            HWND(handle as *mut _),
+            Some(HWND_TOP),
+            0,
+            0,
+            0,
+            0,
+            SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
+        )
+    }
+    .map_err(|e| e.to_string())
+}
+
+/// For the click test: what Windows says of a window.
+pub fn window_state(window: &WebviewWindow) -> Result<WindowState, String> {
+    let handle = HWND(window.hwnd().map_err(|e| e.to_string())?.0 as *mut _);
+    // SAFETY: reads only; a stale handle gives zeros.
+    let (style, visible, iconic, in_front) = unsafe {
+        (
+            GetWindowLongW(handle, GWL_EXSTYLE) as u32,
+            IsWindowVisible(handle).as_bool(),
+            IsIconic(handle).as_bool(),
+            GetForegroundWindow() == handle,
+        )
+    };
+    Ok(WindowState {
+        tool_window: style & WS_EX_TOOLWINDOW.0 != 0,
+        app_window: style & WS_EX_APPWINDOW.0 != 0,
+        visible,
+        iconic,
+        in_front,
+    })
+}
+
+/// For the click test: the places of windows in the stack, 0 the topmost. The
+/// window titled `other` belongs to another process.
+pub fn stack_places(windows: &[&WebviewWindow], other: &str) -> Result<Vec<usize>, String> {
+    let mut handles = Vec::new();
+    for window in windows {
+        handles.push(window.hwnd().map_err(|e| e.to_string())?.0 as isize);
+    }
+    let title: Vec<u16> = other.encode_utf16().chain([0]).collect();
+    // SAFETY: `title` ends with a zero and outlives the call.
+    let found = unsafe { FindWindowW(PCWSTR::null(), PCWSTR(title.as_ptr())) };
+    handles.push(found.map_err(|e| format!("no window {other}: {e}"))?.0 as isize);
+    let mut stack = Vec::new();
+    // SAFETY: only walks the list of top level windows.
+    let mut next = unsafe { GetTopWindow(None) }.ok();
+    // The limit guards against a stack that changes under the walk.
+    while let Some(window) = next.filter(|_| stack.len() < 10_000) {
+        stack.push(window.0 as isize);
+        // SAFETY: a stale handle only ends the walk.
+        next = unsafe { GetWindow(window, GW_HWNDNEXT) }.ok();
+    }
+    handles
+        .iter()
+        .map(|handle| stack.iter().position(|w| w == handle))
+        .collect::<Option<Vec<_>>>()
+        .ok_or_else(|| "a window is not in the stack".to_string())
+}
+
+/// For the click test: presses and releases Win+D as one batch of input.
+pub fn press_win_d() -> Result<(), String> {
+    let key = |key: VIRTUAL_KEY, flags: KEYBD_EVENT_FLAGS| INPUT {
+        r#type: INPUT_KEYBOARD,
+        Anonymous: INPUT_0 {
+            ki: KEYBDINPUT {
+                wVk: key,
+                dwFlags: flags,
+                ..Default::default()
+            },
+        },
+    };
+    let down = KEYBD_EVENT_FLAGS(0);
+    let batch = [
+        key(VK_LWIN, down),
+        key(VK_D, down),
+        key(VK_D, KEYEVENTF_KEYUP),
+        key(VK_LWIN, KEYEVENTF_KEYUP),
+    ];
+    // SAFETY: the slice and the size of its items are passed together.
+    let sent = unsafe { SendInput(&batch, size_of::<INPUT>() as i32) };
+    if sent as usize == batch.len() {
+        return Ok(());
+    }
+    // Part of it may have gone through: never leave a key down.
+    // SAFETY: as above.
+    unsafe { SendInput(&batch[2..], size_of::<INPUT>() as i32) };
+    Err("SendInput was blocked".to_string())
 }
 
 pub fn apply(window: &WebviewWindow, papers: Vec<Polygon>) -> Result<(), String> {

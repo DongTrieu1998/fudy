@@ -5,13 +5,15 @@ use std::ops::RangeInclusive;
 /// How many notes a scene may hold.
 pub const NOTE_COUNTS: RangeInclusive<u32> = 1..=30;
 
-/// The two ways of putting notes on the screen.
+/// The ways of putting notes on the screen.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Approach {
     /// Approach A: one window per note.
     Windows,
     /// Approach B: one overlay window per monitor.
     Overlay,
+    /// Approach B with two overlays per monitor: pinned and normal notes.
+    Layers,
 }
 
 impl Approach {
@@ -19,8 +21,9 @@ impl Approach {
         match name {
             "windows" => Ok(Self::Windows),
             "overlay" => Ok(Self::Overlay),
+            "layers" => Ok(Self::Layers),
             _ => Err(format!(
-                "unknown scene: {name} (expected windows or overlay)"
+                "unknown scene: {name} (expected windows, overlay or layers)"
             )),
         }
     }
@@ -123,6 +126,17 @@ mod tests {
                 scene: Some((Approach::Overlay, 10))
             })
         );
+    }
+
+    #[test]
+    fn each_scene_has_a_name() {
+        for (name, approach) in [
+            ("windows", Approach::Windows),
+            ("overlay", Approach::Overlay),
+            ("layers", Approach::Layers),
+        ] {
+            assert_eq!(Approach::parse(name), Ok(approach));
+        }
     }
 
     #[test]

@@ -4,7 +4,7 @@ Tài liệu đi từ **điều sản phẩm cần** đến **công nghệ đư�
 
 ## Yêu cầu phi chức năng
 
-Các con số đánh dấu † là **mục tiêu tạm**. [P0](10-bao-cao-p0.md) đạt NFR-01 đến NFR-05 với một lớp phủ, trên một máy mạnh hơn, nên vẫn phải đo lại bằng app thật trên máy tham chiếu: 4 nhân, 8 GB RAM, SSD, Windows 11.
+Các con số đánh dấu † là **mục tiêu tạm**. [P0](10-bao-cao-p0.md) đạt NFR-01 đến NFR-05 với lớp phủ, cả một lớp và hai lớp, trên một máy mạnh hơn, nên vẫn phải đo lại bằng app thật trên máy tham chiếu: 4 nhân, 8 GB RAM, SSD, Windows 11.
 
 **Cách tính như Task Manager:** RAM là phần riêng đang nằm trong bộ nhớ (private working set), cộng mọi tiến trình của app. CPU là phần trăm của cả máy.
 

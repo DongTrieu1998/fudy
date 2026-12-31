@@ -23,6 +23,10 @@ const CLOSED_LINE: &str = "fudy-measure-closed";
 /// Why a run fails when a note was closed under it: what is left takes less
 /// memory than what was asked for.
 const CLOSED_REASON: &str = "note bị đóng giữa chừng";
+const HIDDEN_LINE: &str = "fudy-measure-hidden";
+/// Why a run fails when a layer was wholly covered: it then paints nothing.
+pub(crate) const HIDDEN_REASON: &str =
+    "một lớp note bị che hoàn toàn giữa lúc đo nên không vẽ, số sẽ đẹp hơn thật";
 /// Far above the slowest opening seen (30 windows without a GPU: 20 s).
 const TIMEOUT: Duration = Duration::from_secs(90);
 const EXIT_GRACE: Duration = Duration::from_secs(5);
@@ -50,7 +54,7 @@ const QUICK: Plan = Plan {
 /// How many starts of the app are measured, the warm-ups left out.
 pub fn planned_runs(quick: bool) -> usize {
     let plan = if quick { &QUICK } else { &FULL };
-    // A case for each approach and number of notes.
+    // A case for each of the two approaches and each number of notes.
     2 * plan.counts.len() * plan.rounds as usize
 }
 
@@ -109,11 +113,27 @@ impl Probe {
         }
     }
 
+    /// A layer page went hidden.
+    pub fn hidden(&self) {
+        if self.enabled {
+            say(HIDDEN_LINE);
+        }
+    }
+
     /// A window is gone. Only the user closes one while being measured.
     pub fn destroyed(&self, label: &str) {
         if self.enabled && scene::is_note_window(label) {
             say(CLOSED_LINE);
         }
+    }
+}
+
+/// Passes on a line of the measured app, unless it ends the run.
+fn heed(line: String) -> Result<String, String> {
+    match line.as_str() {
+        CLOSED_LINE => Err(CLOSED_REASON.to_string()),
+        HIDDEN_LINE => Err(HIDDEN_REASON.to_string()),
+        _ => Ok(line),
     }
 }
 
@@ -162,9 +182,12 @@ pub fn run(args: &[OsString]) -> i32 {
     }
 }
 
-/// The order of the cases in a round. `cases` holds an A and B pair for each
-/// number of notes. Each round starts with another number, and swaps A and B
-/// within every pair, so that neither approach always follows the other.
+/// The approaches compared: B with one layer and with two. A is ruled out.
+const APPROACHES: [&str; 2] = ["overlay", "layers"];
+
+/// The order of the cases in a round. `cases` holds a pair, one and two layers,
+/// for each number of notes. Each round starts with another number, and swaps
+/// the two within every pair, so that neither always follows the other.
 fn order(cases: &[(&'static str, u32)], round: u32) -> Vec<(&'static str, u32)> {
     let mut pairs: Vec<_> = cases.chunks(2).map(<[_]>::to_vec).collect();
     for (index, pair) in pairs.iter_mut().enumerate() {
@@ -189,7 +212,7 @@ fn measure(dir: &Path, plan: &Plan, quick: bool) -> Result<bool, String> {
     let cases: Vec<(&'static str, u32)> = plan
         .counts
         .iter()
-        .flat_map(|&notes| [("windows", notes), ("overlay", notes)])
+        .flat_map(|&notes| APPROACHES.map(|approach| (approach, notes)))
         .collect();
     // A webview profile used by nothing else: it starts its own WebView2
     // processes, and their command lines name it.
@@ -228,7 +251,7 @@ fn measure(dir: &Path, plan: &Plan, quick: bool) -> Result<bool, String> {
         idle: Duration::ZERO,
         ..*plan
     };
-    for approach in ["windows", "overlay"] {
+    for approach in APPROACHES {
         crate::log(&format!("measure: warm-up, {approach}"));
         Runner {
             plan: &warm_up,
@@ -444,11 +467,10 @@ impl App {
     }
 
     /// Takes the app's next line, waiting at most `wait`, and fails if a note
-    /// was closed or the app has exited.
+    /// was closed, a layer covered or the app has exited.
     fn poll(&mut self, wait: Duration) -> Result<Option<String>, String> {
         let line = match self.output.recv_timeout(wait) {
-            Ok(line) if line == CLOSED_LINE => return Err(CLOSED_REASON.to_string()),
-            Ok(line) => Some(line),
+            Ok(line) => Some(heed(line)?),
             Err(RecvTimeoutError::Timeout) => None,
             Err(RecvTimeoutError::Disconnected) => {
                 std::thread::sleep(wait);
@@ -581,12 +603,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn rounds_rotate_the_counts_and_swap_a_and_b() {
+    fn rounds_rotate_the_counts_and_swap_the_approaches() {
         let [a1, b1, a10, b10] = [
-            ("windows", 1),
             ("overlay", 1),
-            ("windows", 10),
+            ("layers", 1),
             ("overlay", 10),
+            ("layers", 10),
         ];
         let cases = [a1, b1, a10, b10];
         assert_eq!(order(&cases, 0), [a1, b1, b10, a10]);
@@ -634,6 +656,14 @@ mod tests {
         assert_eq!(kept().as_deref(), Some(r#"{"complete": true}"#));
         assert!(!dir.join("report.json").exists());
         assert!(std::fs::remove_dir_all(&dir).is_ok());
+    }
+
+    #[test]
+    fn a_closed_or_covered_note_ends_the_run() {
+        let heeded = |line: &str| heed(line.to_string());
+        assert_eq!(heeded(HIDDEN_LINE), Err(HIDDEN_REASON.to_string()));
+        assert_eq!(heeded(CLOSED_LINE), Err(CLOSED_REASON.to_string()));
+        assert_eq!(heeded("other"), Ok("other".to_string()));
     }
 
     #[test]

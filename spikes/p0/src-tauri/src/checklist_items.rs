@@ -27,6 +27,46 @@ const fn item(code: &'static str, title: &'static str, help: &'static str) -> It
 
 pub const GROUPS: &[Group] = &[
     Group {
+        title: "Hai lớp (FUDY-37)",
+        items: &[
+            item(
+                "LOP-01",
+                "App khác che được note bỏ ghim",
+                "Mở 10 note, cách B hai lớp. Bấm sang app khác: note bỏ ghim (nút Ghim chưa bật) bị che, note ghim vẫn ở trên.",
+            ),
+            item(
+                "LOP-02",
+                "Bấm một note, cả nhóm nổi lên",
+                "Để app khác che, rồi bấm vào một note bỏ ghim còn thấy. Mọi note bỏ ghim cùng nổi lên, vẫn dưới note ghim.",
+            ),
+            item(
+                "LOP-03",
+                "Bấm xuyên cả hai lớp",
+                "Bấm vào chỗ trống và bóng note: trúng app dưới. Chỗ lớp ghim trống mà có note bỏ ghim: trúng note đó.",
+            ),
+            item(
+                "LOP-04",
+                "Không có ở thanh tác vụ và Alt+Tab",
+                "Đang mở note, xem thanh tác vụ và giữ Alt+Tab. Không có cửa sổ note nào.",
+            ),
+            item(
+                "LOP-05",
+                "Win+D rồi quay lại",
+                "Nhấn Win+D rồi Win+D lần nữa: đủ note. Nhấn Win+D, rồi mở một app từ thanh tác vụ: note ở ngoài cửa sổ app đó vẫn thấy.",
+            ),
+            item(
+                "LOP-06",
+                "Đổi ghim qua lại",
+                "Bấm Ghim nhiều lần trên vài note, cả khi note nằm trên app khác. Note giữ chỗ, không nháy, không mất.",
+            ),
+            item(
+                "LOP-07",
+                "Kéo note bỏ ghim",
+                "Kéo note bỏ ghim đi, thả, bấm vào chỗ mới và chỗ cũ. Note đi theo chuột, chỗ cũ bấm xuyên được.",
+            ),
+        ],
+    },
+    Group {
         title: "Gõ tiếng Việt (kiểm tra E-05: chữ có dấu)",
         items: &[
             item(

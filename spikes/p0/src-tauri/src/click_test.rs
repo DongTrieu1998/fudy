@@ -3,7 +3,7 @@
 //! `<dir>/click-test.json`. The window underneath belongs to a second process of
 //! this app, as another program's window would.
 
-use std::io::{BufRead, BufReader, Read, Write};
+use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::OnceLock;
@@ -16,13 +16,16 @@ use tauri::window::Color;
 use tauri::{AppHandle, Manager, PhysicalSize, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 use crate::args::Approach;
+use crate::layer_test;
 use crate::layout::{MARGIN_LEFT, MARGIN_TOP, WINDOW};
-use crate::scene::{self, Scene};
+use crate::scene::{self, Plan, Scene};
 
 const RUN_FLAG: &str = "--click-test";
 const BACKDROP_FLAG: &str = "--click-backdrop";
-const BACKDROP: &str = "backdrop";
-const BACKDROP_COLOUR: (u8, u8, u8) = (255, 0, 255);
+pub const BACKDROP: &str = "backdrop";
+/// Its own, so that the window can be found from outside its process.
+pub const BACKDROP_TITLE: &str = "fudy-backdrop";
+pub const BACKDROP_COLOUR: (u8, u8, u8) = (255, 0, 255);
 const LOAD_TIMEOUT: Duration = Duration::from_secs(60);
 const LISTEN: &str =
     "addEventListener('pointerdown', () => window.__TAURI__.core.invoke('click_seen'), true)";
@@ -86,18 +89,22 @@ pub fn start(app: &AppHandle, mode: Mode) -> Result<(), String> {
     }
 }
 
-/// Covers the primary monitor and reports every click it gets.
+/// Covers the primary monitor and reports every click it gets. Takes orders on
+/// stdin, one a line: `half`, `full`, `front`.
 fn backdrop(app: &AppHandle) -> Result<(), String> {
     let monitor = app
         .primary_monitor()
         .map_err(|e| e.to_string())?
         .ok_or("no monitor found")?;
-    let area = monitor.work_area();
-    // A little short (two, so it survives a scale of 2): openbox takes an undecorated window exactly as large as
-    // the screen for a full screen one, and a click lifts it above the notes.
-    let size = PhysicalSize::new(area.size.width, area.size.height - 2);
+    let area = monitor.work_area().to_owned();
+    // On Linux a little short (two, so it survives a scale of 2): openbox takes an
+    // undecorated window exactly as large as the screen for a full screen one, and
+    // a click lifts it above the notes. Elsewhere it covers the whole work area.
+    let short = if cfg!(target_os = "linux") { 2 } else { 0 };
+    let size = PhysicalSize::new(area.size.width, area.size.height - short);
     let (red, green, blue) = BACKDROP_COLOUR;
     let window = WebviewWindowBuilder::new(app, BACKDROP, WebviewUrl::App("backdrop.html".into()))
+        .title(BACKDROP_TITLE)
         .decorations(false)
         .shadow(false)
         .always_on_top(true)
@@ -120,7 +127,27 @@ fn backdrop(app: &AppHandle) -> Result<(), String> {
     // Ends with the process that started it, even if that one is killed.
     let app = app.clone();
     std::thread::spawn(move || {
-        let _ = std::io::stdin().read_to_end(&mut Vec::new());
+        for line in std::io::stdin().lines().map_while(Result::ok) {
+            // Half: the left half of the work area only.
+            let cover = |width| {
+                window
+                    .set_size(PhysicalSize::new(width, size.height))
+                    .and_then(|()| window.set_position(area.position))
+            };
+            let done = match line.as_str() {
+                "half" => cover(size.width / 2),
+                "full" => cover(size.width),
+                // As when the app is opened from the taskbar.
+                "front" => window
+                    .unminimize()
+                    .and_then(|()| window.show())
+                    .and_then(|()| window.set_focus()),
+                _ => Ok(()),
+            };
+            if let Err(error) = done {
+                crate::log(&format!("backdrop: cannot do {line}: {error}"));
+            }
+        }
         app.exit(0);
     });
     Ok(())
@@ -145,6 +172,12 @@ fn spawn_backdrop(hits: Sender<String>) -> Result<(Child, Receiver<()>), String>
         }
     });
     Ok((child, is_ready))
+}
+
+/// A point that was not passed. One that cannot be made here says why in
+/// `skipped`, and one that only tells what was `observed` judges nothing.
+fn is_failure(point: &Value) -> bool {
+    point["passed"] != true && point.get("skipped").is_none() && point.get("observed").is_none()
 }
 
 /// The exit code: 0 only if every point was tried and reached the right window.
@@ -175,7 +208,7 @@ fn run(app: &AppHandle, dir: &Path) -> i32 {
             })
         })
         .collect();
-    let passed = outcome.is_ok() && points.iter().all(|p| p["passed"] == true);
+    let passed = outcome.is_ok() && !points.iter().any(is_failure);
     let report = json!({
         "passed": passed,
         "error": outcome.err(),
@@ -208,27 +241,25 @@ fn test(app: &AppHandle, points: &mut Vec<Value>) -> Result<(), String> {
         .recv_timeout(LOAD_TIMEOUT)
         .map_err(|_| "the backdrop did not load".to_string())
         .and_then(|()| {
-            [Approach::Windows, Approach::Overlay]
+            [Approach::Windows, Approach::Overlay, Approach::Layers]
                 .into_iter()
                 .try_for_each(|approach| test_approach(app, approach, &hits, points))
+                .and_then(|()| layer_test::run(app, &hits, &mut child, points))
         });
     let _ = child.kill();
     let _ = child.wait();
     result
 }
 
-fn test_approach(
+/// Opens notes and waits until their windows are ready to be clicked.
+pub fn open_notes(
     app: &AppHandle,
     approach: Approach,
-    hits: &Receiver<String>,
-    points: &mut Vec<Value>,
-) -> Result<(), String> {
-    let state = app.state::<Scene>();
+    count: u32,
+    request: u64,
+) -> Result<Vec<Plan>, String> {
     let smoke = app.state::<crate::Smoke>();
-    let request = state.request();
-    // Two notes on every monitor, so the primary one has a gap between them.
-    let count = 2 * app.available_monitors().map_err(|e| e.to_string())?.len() as u32;
-    let plans = state.plan(app, approach, count.min(30), request)?;
+    let plans = app.state::<Scene>().plan(app, approach, count, request)?;
     smoke.expect(plans.iter().map(|p| p.label.clone()));
     scene::open(app, &plans, true, request).map_err(|e| e.to_string())?;
     // A window is ready once its outlines are in place.
@@ -239,7 +270,47 @@ fn test_approach(
         }
         std::thread::sleep(Duration::from_millis(100));
     }
+    for plan in &plans {
+        app.get_webview_window(&plan.label)
+            .ok_or("a note window is gone")?
+            .eval(LISTEN)
+            .map_err(|e| e.to_string())?;
+    }
+    Ok(plans)
+}
 
+/// One approach, from opening its notes to closing them, which happens even if
+/// something in between fails.
+fn test_approach(
+    app: &AppHandle,
+    approach: Approach,
+    hits: &Receiver<String>,
+    points: &mut Vec<Value>,
+) -> Result<(), String> {
+    let request = app.state::<Scene>().request();
+    let tried = try_approach(app, approach, request, hits, points);
+    let closed = scene::close(app, |other| other == request).map_err(|e| e.to_string());
+    std::thread::sleep(Duration::from_secs(1));
+    tried.and(closed)
+}
+
+fn try_approach(
+    app: &AppHandle,
+    approach: Approach,
+    request: u64,
+    hits: &Receiver<String>,
+    points: &mut Vec<Value>,
+) -> Result<(), String> {
+    let state = app.state::<Scene>();
+    // Two notes on every monitor, so the primary one has a gap between them.
+    let monitors = app.available_monitors().map_err(|e| e.to_string())?.len() as u32;
+    let count = 2 * monitors;
+    let plans = open_notes(app, approach, count.min(30), request)?;
+    // The first note starts pinned. Aimed at with it: one that is not, which the
+    // other one on the primary monitor is only with an odd number of monitors.
+    if approach == Approach::Layers {
+        layer_test::set_layer(app, &plans, monitors, false)?;
+    }
     // The two papers on the primary monitor: window, and rectangle of the paper
     // on screen. Worked out from the layout, not from the outlines under test.
     let mut papers = Vec::new();
@@ -247,7 +318,6 @@ fn test_approach(
         let window = app
             .get_webview_window(&plan.label)
             .ok_or("a note window is gone")?;
-        window.eval(LISTEN).map_err(|e| e.to_string())?;
         let origin = window.inner_position().map_err(|e| e.to_string())?;
         let scale = window.scale_factor().map_err(|e| e.to_string())?;
         for (note, x, y) in state.notes_of(&plan.label).unwrap_or_default() {
@@ -298,7 +368,7 @@ fn test_approach(
             Some(first),
         ),
     ];
-    if approach == Approach::Overlay {
+    if approach != Approach::Windows {
         let between = (gap > 4.0).then(|| at(first, size.0 + gap / 2.0, 100.0));
         aims.push(("gap between notes", between, None));
         aims.push((
@@ -308,7 +378,19 @@ fn test_approach(
         ));
     }
 
-    for (name, point, paper) in aims {
+    // A click underneath puts the other app over the normal layer, so the paper
+    // there is aimed at before any.
+    if approach == Approach::Layers {
+        let other = aims.remove(5);
+        aims.insert(1, other);
+    }
+
+    for (index, (name, point, paper)) in aims.into_iter().enumerate() {
+        // The first click made this the program in front, which may then raise
+        // its normal layer over the backdrop.
+        if approach == Approach::Layers && index == 1 {
+            layer_test::raise(app, &second.1)?;
+        }
         let expected = paper.map_or(BACKDROP, |p| p.1.as_str());
         let mut entry = json!({
             "approach": format!("{approach:?}"),
@@ -340,7 +422,7 @@ fn test_approach(
     let empty = match approach {
         // The margin above the shadow.
         Approach::Windows => at(first, -8.0, -2.0),
-        Approach::Overlay => at(first, 120.0, 300.0),
+        Approach::Overlay | Approach::Layers => at(first, 120.0, 300.0),
     };
     check_drawing(
         approach,
@@ -349,20 +431,17 @@ fn test_approach(
         at(first, 120.0, 300.0),
         points,
     );
-
-    scene::close(app, |other| other == request).map_err(|e| e.to_string())?;
-    std::thread::sleep(Duration::from_secs(1));
     Ok(())
 }
 
 #[cfg(windows)]
-fn click(point: (i32, i32)) -> Result<(), String> {
+pub fn click(point: (i32, i32)) -> Result<(), String> {
     crate::click_through::click(point)
 }
 
 /// X11 only, through XTest.
 #[cfg(not(windows))]
-fn click((x, y): (i32, i32)) -> Result<(), String> {
+pub fn click((x, y): (i32, i32)) -> Result<(), String> {
     let status = Command::new("xdotool")
         .args(["mousemove", &x.to_string(), &y.to_string(), "click", "1"])
         .status()
@@ -420,6 +499,23 @@ mod tests {
 
     fn parse(args: &[&str]) -> Option<Result<Mode, String>> {
         requested(args.iter().map(|a| a.to_string()))
+    }
+
+    #[test]
+    fn only_a_checked_point_can_fail_the_test() {
+        for fine in [
+            json!({ "passed": true }),
+            json!({ "skipped": "no compositor" }),
+            json!({ "observed": {} }),
+        ] {
+            assert!(!is_failure(&fine), "{fine}");
+        }
+        for failed in [
+            json!({ "passed": false }),
+            json!({ "notTried": "Win+D did nothing" }),
+        ] {
+            assert!(is_failure(&failed), "{failed}");
+        }
     }
 
     #[test]

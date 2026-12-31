@@ -485,11 +485,11 @@ mod tests {
     }
 
     #[test]
-    fn codes_are_unique_and_at_most_thirty() {
+    fn codes_are_unique_and_few_enough_to_do_by_hand() {
         let all: Vec<&str> = codes().collect();
         let unique: std::collections::BTreeSet<&str> = all.iter().copied().collect();
         assert_eq!(all.len(), unique.len());
-        assert!(all.len() <= 30, "{}", all.len());
+        assert!(all.len() <= 35, "{}", all.len());
     }
 
     #[test]

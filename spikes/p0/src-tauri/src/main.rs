@@ -12,6 +12,8 @@ mod click_test;
 mod click_through;
 mod foreground;
 mod foreground_test;
+mod layer_test;
+mod layers;
 mod layout;
 mod measure;
 mod panel;
@@ -336,6 +338,11 @@ fn main() {
             scene_notes,
             move_note,
             watch_notes,
+            layers::watch_layer,
+            layers::switch_layer,
+            layers::raise_layer,
+            layers::note_drawn,
+            layers::layer_hidden,
             open_notes,
             close_notes,
             capture::capture_loaded,
@@ -389,6 +396,7 @@ fn main() {
                 app.exit(0);
             } else {
                 app.state::<measure::Probe>().destroyed(&label);
+                app.state::<Scene>().forget_layer(&label);
                 after_window_destroyed(app, &label);
             }
         }

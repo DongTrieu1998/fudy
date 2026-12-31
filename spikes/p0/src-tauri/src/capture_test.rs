@@ -117,8 +117,8 @@ impl Progress {
     fn letter_interval(&self) -> LetterInterval {
         let measured = self.gaps > 0;
         LetterInterval {
-            mean: measured.then(|| self.gap_total_us as f64 / self.gaps as f64 / 1000.0),
-            max: measured.then(|| self.gap_max_us as f64 / 1000.0),
+            mean: measured.then_some(self.gap_total_us as f64 / self.gaps as f64 / 1000.0),
+            max: measured.then_some(self.gap_max_us as f64 / 1000.0),
         }
     }
 }

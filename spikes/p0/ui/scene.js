@@ -63,6 +63,9 @@ function drawPaper(id, w, h) {
   return svg;
 }
 
+// The layer of this window, `pinned` or `normal`, in the `layers` approach.
+const layer = /-(pinned|normal)$/.exec(getCurrentWindow().label)?.[1];
+
 function noteElement(index) {
   const sample = SAMPLES[index % SAMPLES.length];
   const body = sample.items
@@ -74,14 +77,43 @@ function noteElement(index) {
         ),
       )
     : element('div', { textContent: sample.text });
-  return element(
+  const footer = element('footer', {}, `Note ${index + 1}`);
+  const note = element(
     'article',
     { className: `note color-${index % 5}` },
     drawPaper(index + 1, 240, 200),
     element('h2', { textContent: sample.title }),
     element('div', { className: 'mid' }, body),
-    element('footer', { textContent: `Note ${index + 1}` }),
+    footer,
   );
+  note.dataset.note = index;
+  if (layer) footer.append(pinButton(note, index));
+  return note;
+}
+
+function pinButton(note, index) {
+  const button = element('button', { type: 'button', className: 'pin', textContent: 'Ghim' });
+  const show = (pinned) => button.setAttribute('aria-pressed', String(pinned));
+  show(layer === 'pinned');
+  button.addEventListener('click', async () => {
+    // No second press and no drag until the note has left.
+    button.disabled = true;
+    note.dataset.moving = 'true';
+    // Now, as the other layer will show it: waiting for the move would leave the
+    // button out of step with the presses.
+    show(layer !== 'pinned');
+    const x = parseFloat(note.style.left);
+    const y = parseFloat(note.style.top);
+    try {
+      await invoke('switch_layer', { note: index, x, y });
+    } catch (error) {
+      console.error(error);
+      show(layer === 'pinned');
+      button.disabled = false;
+      delete note.dataset.moving;
+    }
+  });
+  return button;
 }
 
 // The outline of each paper, read back from the drawing itself, so that the app
@@ -140,19 +172,21 @@ async function sendShapes() {
   return invoke('set_note_shapes', { shapes, ratio: window.devicePixelRatio });
 }
 
-let sending = false;
+let sending = null;
 let stale = false;
 
 // Never two at once, so they arrive in order; what changed meanwhile goes next.
-async function updateShapes() {
+// Done once all of it has arrived.
+function updateShapes() {
   stale = true;
-  if (sending) return;
-  sending = true;
-  while (stale) {
-    stale = false;
-    await sendShapes().catch(console.error);
-  }
-  sending = false;
+  sending ??= (async () => {
+    while (stale) {
+      stale = false;
+      await sendShapes().catch(console.error);
+    }
+    sending = null;
+  })();
+  return sending;
 }
 
 // After a change of size or scale.
@@ -189,7 +223,8 @@ function dragInPage(note) {
   let grab = null;
   let moved = false;
   note.addEventListener('pointerdown', (event) => {
-    if (event.button !== 0) return;
+    // The button is for pressing, and a note on its way out stays put.
+    if (event.button !== 0 || note.dataset.moving || event.target.closest('button')) return;
     grab = [event.clientX - note.offsetLeft, event.clientY - note.offsetTop];
     note.setPointerCapture(event.pointerId);
     note.style.zIndex = ++front;
@@ -301,20 +336,95 @@ function loadGrain() {
   });
 }
 
-async function main() {
-  await loadGrain();
+const findNote = (index) => document.querySelector(`.note[data-note="${index}"]`);
+
+// Draws a note, in front of the others, unless the page has it already.
+function addNote(index, x, y) {
+  const found = findNote(index);
+  if (found) return found;
+  const note = noteElement(index);
+  note.style.left = `${x}px`;
+  note.style.top = `${y}px`;
+  note.style.zIndex = ++front;
   const inOverlay = getCurrentWindow().label.startsWith('overlay-');
-  for (const [index, x, y] of await invoke('scene_notes')) {
-    const note = noteElement(index);
-    note.style.left = `${x}px`;
-    note.style.top = `${y}px`;
-    (inOverlay ? dragInPage : dragWindow)(note);
-    document.body.append(note);
+  (inOverlay ? dragInPage : dragWindow)(note);
+  document.body.append(note);
+  return note;
+}
+
+// Two animation frames, or a moment if the webview holds frames back. Says which.
+function painted() {
+  return new Promise((resolve) => {
+    setTimeout(() => resolve('timer'), 200);
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve('frames')));
+  });
+}
+
+// A note arrives from the other layer of this monitor, or has arrived there.
+async function onLayerMessage({ kind, note: index, x, y }) {
+  if (kind === 'remove') {
+    findNote(index)?.remove();
+    await updateShapes();
+    return;
   }
-  await sendShapes();
+  const note = addNote(index, x, y);
+  const button = note.querySelector('.pin');
+  // Not to be moved on until the other layer has been told to drop its copy.
+  button.disabled = true;
+  note.dataset.moving = 'true';
+  await updateShapes();
+  const by = await painted();
+  try {
+    await invoke('note_drawn', { note: index, painted: by });
+  } finally {
+    button.disabled = false;
+    delete note.dataset.moving;
+  }
+}
+
+// A measurement must know if a layer stops painting because it is covered. Until
+// the first paint, WebView2 may call a window that is not shown yet hidden for a
+// moment, so only a page that stays hidden is reported then; afterwards, at once.
+// Returns what to call once the page has painted.
+function watchHidden() {
+  let hasPainted = false;
+  let stillHidden;
+  const isHidden = () => document.visibilityState === 'hidden';
+  const report = () => {
+    if (isHidden()) invoke('layer_hidden').catch(console.error);
+  };
+  const onChange = () => {
+    if (hasPainted) return report();
+    clearTimeout(stillHidden);
+    if (isHidden()) stillHidden = setTimeout(report, 5000);
+  };
+  document.addEventListener('visibilitychange', onChange);
+  onChange();
+  return () => {
+    hasPainted = true;
+    clearTimeout(stillHidden);
+    report();
+  };
+}
+
+async function main() {
+  const onPainted = layer ? watchHidden() : null;
+  await loadGrain();
+  if (layer) {
+    const onMessage = new window.__TAURI__.core.Channel();
+    onMessage.onmessage = (message) => onLayerMessage(message).catch(console.error);
+    await invoke('watch_layer', { onMessage });
+    // Captured, so that a button or a drag cannot keep it from getting here.
+    const raise = () => invoke('raise_layer').catch(console.error);
+    window.addEventListener('pointerdown', raise, true);
+  }
+  for (const [index, x, y] of await invoke('scene_notes')) addNote(index, x, y);
+  await updateShapes();
   window.addEventListener('resize', remeasure);
   watchScale();
   reportReady();
+  // The same two frames as `reportReady`: a covered page does not get them.
+  if (onPainted) requestAnimationFrame(() => requestAnimationFrame(onPainted));
 }
 
 window.addEventListener('keydown', (event) => {
