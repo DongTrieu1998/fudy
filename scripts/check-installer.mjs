@@ -14,7 +14,7 @@ const WEBVIEW_CLIENT = String.raw`Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-42
 const MARKER = 'written by check-installer';
 
 function expect(condition, message) {
-  if (!condition) throw new Error(message);
+  if (!condition) throw new Error(typeof message === 'function' ? message() : message);
 }
 
 // Runs a program to its end. `verbatim` is for NSIS's `_?=`, which must not be quoted.
@@ -172,6 +172,9 @@ async function main(argument) {
     await sleep(5000);
     expect(!failure, `the app did not start: ${failure?.message}`);
     expect(running.exitCode === null, `the app exited early with ${running.exitCode}`);
+    // A failed start waits behind a message, so only the log tells it from a good one.
+    const log = join(dataDir, 'logs', 'fudy.log');
+    expect(!existsSync(log), () => `the app logged an error:\n${readFileSync(log, 'utf8')}`);
   }
 
   const appToClose = () =>

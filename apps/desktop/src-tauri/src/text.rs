@@ -22,6 +22,13 @@ mod tests {
             crate::tray::ABOUT_TEXT,
             crate::tray::QUIT_TEXT,
             crate::about::TITLE_TEXT,
+            crate::startup::TITLE_TEXT,
+            crate::startup::APP,
+            crate::startup::TRAY,
+            crate::startup::CRASH,
+            crate::startup::ADVICE_TEXT,
+            crate::startup::DETAIL_TEXT,
+            crate::startup::LOG_TEXT,
         ] {
             assert!(!text(key).unwrap().is_empty());
         }

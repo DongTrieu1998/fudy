@@ -2,26 +2,32 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod about;
+mod logs;
+mod startup;
 mod text;
 mod tray;
 
 use tauri::RunEvent;
 
-fn main() -> tauri::Result<()> {
-    let app = tauri::Builder::default()
-        .setup(|app| Ok(tray::create(app.handle())?))
-        .build(tauri::generate_context!())?;
-    app.run(|_, event| {
+fn main() {
+    startup::watch_panics();
+    let app = match tauri::Builder::default().build(tauri::generate_context!()) {
+        Ok(app) => app,
+        Err(error) => startup::fail(startup::APP, &error),
+    };
+    app.run(|app, event| match event {
+        // Not in `setup`: Tauri panics when that returns an error. Here it can be handled.
+        RunEvent::Ready => match tray::create(app) {
+            Ok(()) => startup::succeeded(),
+            Err(error) => startup::fail(startup::TRAY, &error),
+        },
         // Fudy lives in the tray: closing the last window is not quitting. Only an exit that
         // the app asked for has a code.
-        if let RunEvent::ExitRequested {
+        RunEvent::ExitRequested {
             code: None, api, ..
-        } = event
-        {
-            api.prevent_exit();
-        }
+        } => api.prevent_exit(),
+        _ => {}
     });
-    Ok(())
 }
 
 #[cfg(test)]

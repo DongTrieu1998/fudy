@@ -326,6 +326,9 @@ Chưa làm đồng bộ, nhưng ba thứ phải có từ P1 vì thêm sau rất 
 
 - Lỗi nghiệp vụ có mã ổn định (`note.conflict`, `permission.denied`). Giao diện dịch mã thành câu cho người dùng, kèm việc có thể làm tiếp.
 - Lỗi kỹ thuật ghi vào `logs/`, không có nội dung note, tiêu đề, nhãn hay tên ứng dụng.
+- Mỗi lỗi là một dòng trong `logs/fudy.log`. Trước khi file vượt 512 KiB, nó được đổi tên thành `fudy.old.log`, đè lên bản cũ hơn, nên nhật ký chiếm tối đa khoảng 1 MiB.
+- Khi code panic, chỉ ghi vị trí trong mã nguồn, không ghi thông báo đi kèm, vì thông báo có thể trích lại nguyên văn nội dung note.
+- App không khởi động được thì hiện hộp thông báo nêu lý do, rồi thoát.
 - Database hỏng thì app không ghi đè: giữ nguyên file, đề nghị khôi phục từ bản sao gần nhất.
 
 ## Kiểm thử

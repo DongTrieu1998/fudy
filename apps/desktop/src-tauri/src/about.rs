@@ -3,6 +3,7 @@ use std::thread;
 
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
 
+use crate::logs;
 use crate::text::text;
 
 pub const TITLE_TEXT: &str = "about.title";
@@ -15,7 +16,7 @@ pub fn show(app: &AppHandle) {
     // Creating a window inside an event handler deadlocks on Windows.
     thread::spawn(move || {
         if let Err(error) = open(&app) {
-            eprintln!("cannot open the About window: {error}");
+            logs::error("about.open", &error);
         }
     });
 }
