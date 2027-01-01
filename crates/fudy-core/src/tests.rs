@@ -33,10 +33,13 @@ impl NoteStore for Memory {
         Ok(self.0.borrow().notes.get(&id).cloned())
     }
 
-    fn list(&self, state: NoteState) -> Result<Vec<PlacedNote>, Full> {
+    fn list(&self, state: NoteState) -> Result<NoteList, Full> {
         let data = self.0.borrow();
         let notes = data.notes.values().filter(|n| n.note.state == state);
-        Ok(notes.cloned().collect())
+        Ok(NoteList {
+            notes: notes.cloned().collect(),
+            unreadable: 0,
+        })
     }
 
     fn save(&mut self, change: &Change, entry: &LogEntry) -> Result<(), Full> {
@@ -102,20 +105,21 @@ fn user() -> CommandContext {
 }
 
 fn create(title: &str, layout: Layout) -> Command {
-    Command::Create {
+    Command::Create(NewNote {
         title: title.into(),
         body: SECRET.into(),
         color: PaperColor::Sage,
         layout,
-    }
+    })
 }
 
 fn edit_body(id: NoteId, body: &str) -> Command {
     Command::Edit {
         id,
-        title: None,
-        body: Some(body.into()),
-        color: None,
+        change: NoteEdit {
+            body: Some(body.into()),
+            ..Default::default()
+        },
     }
 }
 
@@ -177,9 +181,10 @@ fn invalid_data_is_rejected_not_clamped() {
     };
     let title = |title: &str| Command::Edit {
         id,
-        title: Some(title.into()),
-        body: None,
-        color: None,
+        change: NoteEdit {
+            title: Some(title.into()),
+            ..Default::default()
+        },
     };
     let created = |edit: fn(&mut Layout)| {
         let mut layout = Layout::default();
@@ -259,7 +264,7 @@ fn a_new_note_has_a_v7_id_made_from_the_given_time() {
     assert_eq!(note.updated_at, note.created_at);
     assert_eq!(outcome.event.unwrap().name(), "note.changed");
     assert_eq!(f.core.note(note.id).unwrap(), Some(outcome.note.clone()));
-    assert_eq!(f.core.notes(NoteState::Live).unwrap(), [outcome.note]);
+    assert_eq!(f.core.notes(NoteState::Live).unwrap().notes, [outcome.note]);
 }
 
 #[test]
@@ -323,9 +328,11 @@ fn a_command_that_changes_nothing_writes_nothing() {
     let id = f.note().note.id;
     let same = Command::Edit {
         id,
-        title: Some(SECRET.into()),
-        body: Some(SECRET.into()),
-        color: Some(PaperColor::Sage),
+        change: NoteEdit {
+            title: Some(SECRET.into()),
+            body: Some(SECRET.into()),
+            color: Some(PaperColor::Sage),
+        },
     };
     for command in [
         same,

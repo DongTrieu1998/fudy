@@ -105,7 +105,14 @@ Lệnh không làm đổi gì thì không ghi, không tăng `rev`, không phát 
 | `context.changed`  | Ứng dụng đang dùng đổi                   |
 | `settings.changed` | Cài đặt hoặc theme đổi                   |
 
-Kiểu TypeScript của lệnh và sự kiện được sinh từ Rust, không viết tay hai lần.
+Kiểu TypeScript của lệnh và sự kiện được sinh từ Rust vào `apps/desktop/src/api/bindings.ts`, không viết tay hai lần. Đổi kiểu ở Rust thì chạy `npm run types`; quên chạy thì test Rust trượt.
+
+**Giữa webview và Rust**
+
+- Mỗi thao tác là một lệnh Tauri riêng (`create_note`, `edit_note`, …), để cấp cho từng loại cửa sổ đúng lệnh nó cần. Cửa sổ chưa được cấp thì bị từ chối.
+- `actor` và `session_id` do Rust đặt, webview không gửi được.
+- Tauri không cho dấu chấm trong tên sự kiện, nên `note.changed` tới webview với tên `note:changed`.
+- Việc đọc ghi database chạy ngoài luồng giao diện. Lệnh ghi được `src/api/` xếp hàng, lệnh trước xong mới gửi lệnh sau, để hai lần tự lưu sát nhau không bị đảo thứ tự.
 
 ## Luồng chính
 
@@ -333,7 +340,8 @@ Chưa làm đồng bộ, nhưng ba thứ phải có từ P1 vì thêm sau rất 
 - Mỗi lỗi là một dòng trong `logs/fudy.log`. Trước khi file vượt 512 KiB, nó được đổi tên thành `fudy.old.log`, đè lên bản cũ hơn, nên nhật ký chiếm tối đa khoảng 1 MiB.
 - Khi code panic, chỉ ghi vị trí trong mã nguồn, không ghi thông báo đi kèm, vì thông báo có thể trích lại nguyên văn nội dung note.
 - App không khởi động được thì hiện hộp thông báo nêu lý do, rồi thoát.
-- Database hỏng thì app không ghi đè: giữ nguyên file, đề nghị khôi phục từ bản sao gần nhất.
+- Database hỏng thì app không ghi đè: giữ nguyên file, báo cho người dùng rồi thoát. Đề nghị khôi phục từ bản sao gần nhất thuộc P3. Mỗi lần mở, app kiểm tra file bằng `quick_check` trước khi ghi bất cứ thứ gì. `fudy.db` rỗng hoặc bị mất mà `fudy.db-wal` còn dữ liệu cũng tính là hỏng, vì SQLite sẽ xóa `-wal` đó.
+- Chỉ một note không đọc được thì các note khác vẫn hiện, kèm số note không đọc được để giao diện báo. Giá trị trái với ràng buộc của bảng (ví dụ `rev` bằng 0) thì tính là file hỏng.
 
 ## Kiểm thử
 

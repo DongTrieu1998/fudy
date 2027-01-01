@@ -14,8 +14,8 @@ use std::process::{Command as Process, Stdio};
 use std::time::{Duration, Instant};
 
 use fudy_core::{
-    Actor, Command, CommandContext, Core, Environment, Height, Layout, NoteId, NoteState, Outcome,
-    PaperColor, Position, SessionId, Size,
+    Actor, Command, CommandContext, Core, Environment, Height, Layout, NewNote, NoteEdit, NoteId,
+    NoteState, Outcome, PaperColor, Position, SessionId, Size,
 };
 use fudy_store::Store;
 use rusqlite::Connection;
@@ -94,12 +94,12 @@ fn writer() {
             .is_ok()
     };
     loop {
-        let create = Command::Create {
+        let create = Command::Create(NewNote {
             title: String::new(),
             body: body(1),
             color: PaperColor::Cream,
             layout: layout(),
-        };
+        });
         let outcome = core.execute(&context, create).unwrap();
         let id = outcome.note.note.id;
         if !acknowledge(outcome) {
@@ -108,9 +108,10 @@ fn writer() {
         for rev in 2..=4 {
             let edit = Command::Edit {
                 id,
-                title: None,
-                body: Some(body(rev)),
-                color: None,
+                change: NoteEdit {
+                    body: Some(body(rev)),
+                    ..Default::default()
+                },
             };
             if !acknowledge(core.execute(&context, edit).unwrap()) {
                 return;
@@ -222,7 +223,9 @@ fn check(path: &Path, promised: &BTreeMap<NoteId, u64>) {
         assert!(note.rev >= rev, "{id}: {} < {rev}", note.rev);
     }
     // Also the notes whose last write was not acknowledged: whole, and with their log.
-    for placed in core.notes(NoteState::Live).unwrap() {
+    let listed = core.notes(NoteState::Live).unwrap();
+    assert_eq!(listed.unreadable, 0);
+    for placed in listed.notes {
         let note = placed.note;
         assert_eq!(placed.layout, layout(), "{}", note.id);
         assert!(note.body == body(note.rev), "{}: torn body", note.id);

@@ -29,8 +29,19 @@ mod tests {
             crate::startup::ADVICE_TEXT,
             crate::startup::DETAIL_TEXT,
             crate::startup::LOG_TEXT,
+            crate::startup::DATA_FILE_TEXT,
         ] {
             assert!(!text(key).unwrap().is_empty());
+        }
+        // Each failure of the data has advice of its own.
+        for failure in [
+            crate::startup::DATA_TOO_NEW,
+            crate::startup::DATA_DAMAGED,
+            crate::startup::DATA,
+        ] {
+            for key in [failure.to_owned(), format!("{failure}.advice")] {
+                assert!(!text(&key).unwrap().is_empty());
+            }
         }
     }
 

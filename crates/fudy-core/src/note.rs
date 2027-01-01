@@ -11,7 +11,8 @@ const DEFAULT_WIDTH: i32 = 236;
 
 /// A UUIDv7, so ids never clash between machines and sort by creation time.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-pub struct NoteId(pub Uuid);
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
+pub struct NoteId(#[cfg_attr(feature = "typescript", ts(type = "string"))] pub Uuid);
 
 impl fmt::Display for NoteId {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -31,6 +32,7 @@ impl FromStr for NoteId {
 /// `store.too_new` instead of failing to read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
 pub enum PaperColor {
     Cream,
     Peach,
@@ -43,6 +45,7 @@ pub enum PaperColor {
 /// `store.too_new` instead of failing to read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
 pub enum NoteState {
     Live,
     Archived,
@@ -53,6 +56,7 @@ pub enum NoteState {
 ///
 /// A field added later needs `#[serde(default)]`: old change log rows hold this JSON.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
 pub struct Note {
     pub id: NoteId,
     pub title: String,
@@ -68,6 +72,7 @@ pub struct Note {
 
 /// Logical pixels from the top left of that monitor.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
 pub struct Position {
     pub monitor_key: String,
     pub x: i32,
@@ -76,6 +81,7 @@ pub struct Position {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
 pub enum Height {
     Auto,
     Fixed(i32),
@@ -83,6 +89,7 @@ pub enum Height {
 
 /// Logical pixels.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
 pub struct Size {
     pub width: i32,
     pub height: Height,
@@ -92,6 +99,7 @@ pub struct Size {
 ///
 /// A field added later needs `#[serde(default)]`: old change log rows hold this JSON.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
 pub struct Layout {
     pub on_screen: bool,
     pub position: Position,
@@ -125,6 +133,7 @@ impl Default for Layout {
 
 /// Two structs because the layout belongs to this machine and will not sync.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
 pub struct PlacedNote {
     pub note: Note,
     pub layout: Layout,

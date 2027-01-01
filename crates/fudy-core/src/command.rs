@@ -24,63 +24,87 @@ pub struct CommandContext {
     pub expected_rev: Option<u64>,
 }
 
+/// A field that is absent stays as it is.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
 pub struct LayoutChange {
+    #[cfg_attr(feature = "typescript", ts(optional = nullable))]
     pub position: Option<Position>,
+    #[cfg_attr(feature = "typescript", ts(optional = nullable))]
     pub size: Option<Size>,
+    #[cfg_attr(feature = "typescript", ts(optional = nullable))]
     pub pinned: Option<bool>,
+    #[cfg_attr(feature = "typescript", ts(optional = nullable))]
     pub collapsed: Option<bool>,
+    #[cfg_attr(feature = "typescript", ts(optional = nullable))]
     pub opacity: Option<f64>,
+    #[cfg_attr(feature = "typescript", ts(optional = nullable))]
     pub z_order: Option<i32>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
+pub struct NewNote {
+    pub title: String,
+    pub body: String,
+    pub color: PaperColor,
+    pub layout: Layout,
+}
+
+/// A field that is absent stays as it is.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
+pub struct NoteEdit {
+    #[cfg_attr(feature = "typescript", ts(optional = nullable))]
+    pub title: Option<String>,
+    #[cfg_attr(feature = "typescript", ts(optional = nullable))]
+    pub body: Option<String>,
+    #[cfg_attr(feature = "typescript", ts(optional = nullable))]
+    pub color: Option<PaperColor>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Command {
-    Create {
-        title: String,
-        body: String,
-        color: PaperColor,
-        layout: Layout,
-    },
-    Edit {
-        id: NoteId,
-        title: Option<String>,
-        body: Option<String>,
-        color: Option<PaperColor>,
-    },
-    ChangeLayout {
-        id: NoteId,
-        change: LayoutChange,
-    },
-    TakeDown {
-        id: NoteId,
-    },
-    PutUp {
-        id: NoteId,
-    },
-    Trash {
-        id: NoteId,
-    },
-    Restore {
-        id: NoteId,
-    },
+    Create(NewNote),
+    Edit { id: NoteId, change: NoteEdit },
+    ChangeLayout { id: NoteId, change: LayoutChange },
+    TakeDown { id: NoteId },
+    PutUp { id: NoteId },
+    Trash { id: NoteId },
+    Restore { id: NoteId },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
+pub struct NoteLayout {
+    pub id: NoteId,
+    pub layout: Layout,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Event {
     NoteChanged(PlacedNote),
-    NoteLayout { id: NoteId, layout: Layout },
+    NoteLayout(NoteLayout),
 }
 
 impl Event {
     pub fn name(&self) -> &'static str {
         match self {
             Self::NoteChanged(_) => "note.changed",
-            Self::NoteLayout { .. } => "note.layout",
+            Self::NoteLayout(_) => "note.layout",
         }
     }
+}
+
+/// The notes of one state. One row that cannot be read must not hide every other note, so it is
+/// counted instead. The UI must tell the user when `unreadable` is above 0: a note is missing.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
+pub struct NoteList {
+    pub notes: Vec<PlacedNote>,
+    pub unreadable: u32,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -168,7 +192,7 @@ pub trait NoteStore {
 
     fn find(&self, id: NoteId) -> Result<Option<PlacedNote>, Self::Error>;
 
-    fn list(&self, state: NoteState) -> Result<Vec<PlacedNote>, Self::Error>;
+    fn list(&self, state: NoteState) -> Result<NoteList, Self::Error>;
 
     /// Saves the change and its log entry in one transaction.
     fn save(&mut self, change: &Change, entry: &LogEntry) -> Result<(), Self::Error>;

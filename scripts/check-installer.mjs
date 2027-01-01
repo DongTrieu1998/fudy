@@ -1,9 +1,19 @@
-// Installs, runs and uninstalls Fudy for real, to check F-REL-01 and F-SYS-01/A1. It deletes
-// Fudy's data, so it only runs in CI, and refuses to start if anything of Fudy is already there.
+// Installs, runs and uninstalls Fudy for real, to check F-REL-01, F-SYS-01/A1, F-DATA-01/A1 and
+// F-DATA-01/A4, and that a damaged database is left as it is. It deletes Fudy's data, so it only
+// runs in CI, and refuses to start if anything of Fudy is already there.
 // Usage: node scripts/check-installer.mjs <path to the setup.exe>
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { join, resolve } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 const SIZE_LIMIT = 20_000_000; // NFR-08
@@ -12,6 +22,9 @@ const APP = 'fudy-desktop.exe';
 const UNINSTALL_KEY = String.raw`Software\Microsoft\Windows\CurrentVersion\Uninstall\Fudy`;
 const WEBVIEW_CLIENT = String.raw`Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}`;
 const MARKER = 'written by check-installer';
+const SETTING = 'check-installer';
+// The SID of Everyone, whose name depends on the language of Windows.
+const EVERYONE = '*S-1-1-0';
 // A lone surrogate, which is not valid Unicode. Node cannot pass one, PowerShell can.
 const BAD_ARGUMENT = '([string][char]0xD800)';
 
@@ -78,6 +91,21 @@ async function powershell(command) {
   return stdout.trim();
 }
 
+// Only while the app is closed: it is the one writer of its database (ADR 0002).
+function withDatabase(file, use) {
+  const database = new DatabaseSync(file);
+  try {
+    return use(database);
+  } finally {
+    database.close();
+  }
+}
+
+async function icacls(...args) {
+  const { code, stdout } = await run('icacls.exe', args);
+  expect(code === 0, `icacls ${args.join(' ')} exited with ${code}: ${stdout}`);
+}
+
 async function hasChildProcess(pid) {
   const children = `Get-CimInstance Win32_Process -Filter 'ParentProcessId=${pid}'`;
   return (await powershell(`@(${children}).Count`)) !== '0';
@@ -130,7 +158,8 @@ async function main(argument) {
   const local = await knownFolder('LocalApplicationData');
   const dataDir = join(roaming, 'Fudy');
   const installDir = join(local, 'Fudy');
-  const dataFiles = [join(dataDir, 'fudy.db'), join(dataDir, 'assets', 'image')];
+  const databaseFile = join(dataDir, 'fudy.db');
+  const marker = join(dataDir, 'assets', 'image');
   const app = join(installDir, APP);
   const uninstaller = join(installDir, 'uninstall.exe');
 
@@ -184,11 +213,18 @@ async function main(argument) {
     rmSync(installDir, { recursive: true, force: true });
   }
 
+  // The app must be closed.
   function expectData(when) {
-    for (const file of dataFiles) {
+    for (const file of [marker, databaseFile]) {
       expect(existsSync(file), `${file} is gone ${when}`);
-      expect(readFileSync(file, 'utf8') === MARKER, `${file} changed ${when}`);
     }
+    expect(readFileSync(marker, 'utf8') === MARKER, `${marker} changed ${when}`);
+    withDatabase(databaseFile, (database) => {
+      const row = database.prepare('SELECT value FROM settings WHERE key = ?').get(SETTING);
+      expect(row?.value === MARKER, `the row in ${databaseFile} is gone ${when}`);
+      const { integrity_check: integrity } = database.prepare('PRAGMA integrity_check').get();
+      expect(integrity === 'ok', `${databaseFile} is damaged ${when}: ${integrity}`);
+    });
   }
 
   const log = join(dataDir, 'logs', 'fudy.log');
@@ -256,6 +292,77 @@ async function main(argument) {
   const appToClose = () =>
     waitFor('the app to close', () => running.exitCode !== null || running.signalCode !== null);
 
+  const texts = JSON.parse(
+    readFileSync(new URL('../apps/desktop/locales/vi.json', import.meta.url), 'utf8'),
+  );
+
+  async function openAbout() {
+    await expectHandOver(startPlain);
+    await waitFor('the About window of the running app', async () => {
+      expectNoLog();
+      return (await visibleWindowOwner(texts['about.title'])) === running.pid;
+    });
+  }
+
+  // F-DATA-01/A1
+  async function startWhereNothingMayBeWritten() {
+    const probe = join(installDir, 'probe');
+    // Specific rights only: the simple `W` would also deny reading the program.
+    await icacls(installDir, '/deny', `${EVERYONE}:(OI)(CI)(WD,AD,WEA,WA)`);
+    try {
+      let refused = false;
+      try {
+        writeFileSync(probe, MARKER);
+      } catch {
+        refused = true;
+      }
+      expect(refused, `${installDir} can still be written`);
+      await startApp();
+      await openAbout();
+      running.kill();
+      await appToClose();
+    } finally {
+      await icacls(installDir, '/remove:d', EVERYONE);
+    }
+  }
+
+  // Starts Fudy on a database that it must refuse, and leave as it is. The real one is moved
+  // aside meanwhile.
+  async function expectRefusal(writeDatabase, failure, code) {
+    expect(!(await isAppRunning()), `${APP} is still running`);
+    const files = [databaseFile, `${databaseFile}-wal`, `${databaseFile}-shm`];
+    const real = files.filter((file) => existsSync(file));
+    for (const file of real) renameSync(file, `${file}.aside`);
+    try {
+      writeDatabase();
+      const before = readFileSync(databaseFile);
+      running = spawn(app, [], { stdio: 'ignore' });
+      let startFailure;
+      running.on('error', (error) => (startFailure = error));
+      await waitFor(`the message of ${failure}`, async () => {
+        expect(!startFailure, () => `the app did not start: ${startFailure.message}`);
+        expect(running.exitCode === null, `the app exited with ${running.exitCode}`);
+        return (await visibleWindowOwner(texts['startup.title'])) === running.pid;
+      });
+      const logged = readFileSync(log, 'utf8');
+      for (const expected of [failure, code]) {
+        expect(logged.includes(expected), `the log lacks ${expected}:\n${logged}`);
+      }
+      running.kill();
+      await appToClose();
+      expect(readFileSync(databaseFile).equals(before), `${databaseFile} was changed`);
+    } finally {
+      // The files cannot move while the app holds them.
+      if (await isAppRunning()) {
+        running.kill();
+        await appToClose();
+      }
+      rmSync(log, { force: true });
+      for (const file of files) rmSync(file, { force: true });
+      for (const file of real) renameSync(`${file}.aside`, file);
+    }
+  }
+
   const step = (text) => console.log(`- ${text}`);
   try {
     step('size and execution level');
@@ -287,20 +394,20 @@ async function main(argument) {
 
     step('a first start takes an argument that is not valid Unicode (F-SYS-01/A1)');
     await firstStartWithBadArgument();
+    expect(existsSync(databaseFile), `the app did not create ${databaseFile}`);
+    withDatabase(databaseFile, (database) => {
+      database.prepare('INSERT INTO settings (key, value) VALUES (?, ?)').run(SETTING, MARKER);
+    });
 
     step('the app starts and keeps running');
     await startApp();
 
     step('opening Fudy again shows About in the running app (F-SYS-01/A1)');
-    const { 'about.title': aboutTitle } = JSON.parse(
-      readFileSync(new URL('../apps/desktop/locales/vi.json', import.meta.url), 'utf8'),
+    expect(
+      (await visibleWindowOwner(texts['about.title'])) === 0,
+      'About is open before the second start',
     );
-    expect((await visibleWindowOwner(aboutTitle)) === 0, 'About is open before the second start');
-    await expectHandOver(startPlain);
-    await waitFor('the About window of the running app', async () => {
-      expectNoLog();
-      return (await visibleWindowOwner(aboutTitle)) === running.pid;
-    });
+    await openAbout();
 
     step('a second start takes an argument that is not valid Unicode (F-SYS-01/A1)');
     await expectHandOver(startBad);
@@ -309,11 +416,29 @@ async function main(argument) {
     // Asked to close while About is still loading, tao 0.38.1 logs a panic before it exits (FUDY-68).
     running.kill();
     await appToClose();
+
+    step('the app runs where it may not write to its own folder (F-DATA-01/A1)');
+    await startWhereNothingMayBeWritten();
+
+    step('data of a newer version is explained and left as it is (F-DATA-01/A4)');
+    await expectRefusal(
+      () => withDatabase(databaseFile, (database) => database.exec('PRAGMA user_version = 99')),
+      'startup.dataTooNew',
+      'store.too_new',
+    );
+
+    step('a damaged database is explained and left as it is');
+    await expectRefusal(
+      () => writeFileSync(databaseFile, 'not a database '.repeat(1000)),
+      'startup.dataDamaged',
+      'store.corrupt',
+    );
+
     await startApp();
 
     step('uninstalling while the app runs keeps the data');
     mkdirSync(join(dataDir, 'assets'), { recursive: true });
-    for (const file of dataFiles) writeFileSync(file, MARKER);
+    writeFileSync(marker, MARKER);
     await uninstallAsUser();
     await appToClose();
     expectNoLog();

@@ -2,12 +2,41 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod about;
+#[cfg(test)]
+mod bindings;
+mod data;
 mod logs;
+mod notes;
 mod startup;
 mod text;
 mod tray;
 
-use tauri::RunEvent;
+use tauri::{AppHandle, Context, Manager, RunEvent, Runtime};
+
+use crate::data::OpenError;
+use crate::notes::Database;
+
+fn context<R: Runtime>() -> Context<R> {
+    tauri::generate_context!()
+}
+
+/// Opens the database for the commands, or says why Fudy cannot start.
+fn open_data(app: &AppHandle) {
+    let folder = match data::folder() {
+        Ok(folder) => folder,
+        Err(error) => startup::fail_data(startup::DATA, &OpenError::from(error), None),
+    };
+    match data::open(&folder) {
+        Ok(core) => {
+            app.manage(Database::new(core));
+        }
+        Err(error) => startup::fail_data(
+            startup::data_failure(&error),
+            &error.detail(&folder),
+            Some(&folder.join(data::FILE)),
+        ),
+    }
+}
 
 fn main() {
     startup::watch_panics();
@@ -16,17 +45,31 @@ fn main() {
         // It has no arguments to act on yet, and there are no notes, so show About.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             about::show(app)
-        }));
-    let app = match builder.build(tauri::generate_context!()) {
+        }))
+        .invoke_handler(tauri::generate_handler![
+            notes::list_notes,
+            notes::create_note,
+            notes::edit_note,
+            notes::change_note_layout,
+            notes::take_down_note,
+            notes::put_up_note,
+            notes::trash_note,
+            notes::restore_note,
+        ]);
+    let app = match builder.build(context()) {
         Ok(app) => app,
         Err(error) => startup::fail(startup::APP, &error),
     };
     app.run(|app, event| match event {
         // Not in `setup`: Tauri panics when that returns an error. Here it can be handled.
-        RunEvent::Ready => match tray::create(app) {
-            Ok(()) => startup::succeeded(),
-            Err(error) => startup::fail(startup::TRAY, &error),
-        },
+        // The database first: nothing of Fudy shows before its data is there.
+        RunEvent::Ready => {
+            open_data(app);
+            match tray::create(app) {
+                Ok(()) => startup::succeeded(),
+                Err(error) => startup::fail(startup::TRAY, &error),
+            }
+        }
         // Fudy lives in the tray: closing the last window is not quitting. Only an exit that
         // the app asked for has a code.
         RunEvent::ExitRequested {
@@ -38,6 +81,57 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
+    use tauri::ipc::{CallbackFn, InvokeBody};
+    use tauri::test::{INVOKE_KEY, MockRuntime, get_ipc_response, mock_builder};
+    use tauri::webview::InvokeRequest;
+    use tauri::{WebviewWindow, WebviewWindowBuilder};
+
+    fn invoke(window: &WebviewWindow<MockRuntime>, command: &str) -> Result<(), String> {
+        let url = if cfg!(windows) {
+            "http://tauri.localhost"
+        } else {
+            "tauri://localhost"
+        };
+        let request = InvokeRequest {
+            cmd: command.into(),
+            callback: CallbackFn(0),
+            error: CallbackFn(1),
+            url: url.parse().unwrap(),
+            body: InvokeBody::Json(serde_json::json!({ "state": "live" })),
+            headers: Default::default(),
+            invoke_key: INVOKE_KEY.into(),
+        };
+        get_ipc_response(window, request)
+            .map(|_| ())
+            .map_err(|error| error.to_string())
+    }
+
+    #[test]
+    fn the_about_window_only_reads_the_version() {
+        let capability: serde_json::Value =
+            serde_json::from_str(include_str!("../capabilities/about.json")).unwrap();
+        assert_eq!(
+            capability["permissions"],
+            serde_json::json!(["core:app:allow-version"])
+        );
+
+        let app = mock_builder()
+            .invoke_handler(tauri::generate_handler![crate::notes::list_notes])
+            .build(super::context())
+            .unwrap();
+        // On Windows, even a mock window creates this folder. By default it is the one of the
+        // installed app.
+        let data = tempfile::tempdir().unwrap();
+        let about = WebviewWindowBuilder::new(&app, "about", Default::default())
+            .data_directory(data.path().join("webview"))
+            .build()
+            .unwrap();
+        // The one thing it may do, to prove that the check is reached.
+        assert_eq!(invoke(&about, "plugin:app|version"), Ok(()));
+        let refused = invoke(&about, "list_notes").unwrap_err();
+        assert!(refused.contains("not allowed"), "{refused}");
+    }
+
     fn config() -> serde_json::Value {
         serde_json::from_str(include_str!("../tauri.conf.json")).unwrap()
     }

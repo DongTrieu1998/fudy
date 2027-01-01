@@ -1,12 +1,10 @@
 //! Notes, their layout on this machine and the change log.
 
 use fudy_core::{
-    Actor, Change, Height, Layout, LogEntry, Note, NoteId, NoteState, NoteStore, PlacedNote,
-    Position, Size,
+    Actor, Change, Height, Layout, LogEntry, Note, NoteId, NoteList, NoteState, NoteStore,
+    PlacedNote, Position, Size,
 };
-use rusqlite::{
-    Connection, OptionalExtension, Params, Row, TransactionBehavior, named_params, params,
-};
+use rusqlite::{Connection, OptionalExtension, Row, TransactionBehavior, named_params, params};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
@@ -28,12 +26,24 @@ impl NoteStore for Store {
 
     fn find(&self, id: NoteId) -> Result<Option<PlacedNote>, StoreError> {
         let sql = format!("{SELECT} AND n.id = ?1");
-        Ok(self.select(&sql, [id.to_string()])?.pop())
+        let mut statement = self.connection.prepare(&sql)?;
+        let mut rows = statement.query([id.to_string()])?;
+        rows.next()?.map(placed_note).transpose()
     }
 
-    fn list(&self, state: NoteState) -> Result<Vec<PlacedNote>, StoreError> {
+    fn list(&self, state: NoteState) -> Result<NoteList, StoreError> {
         let sql = format!("{SELECT} AND n.state = ?1 ORDER BY n.id");
-        self.select(&sql, [text(&state)?])
+        let mut statement = self.connection.prepare(&sql)?;
+        let mut rows = statement.query([text(&state)?])?;
+        let mut list = NoteList::default();
+        while let Some(row) = rows.next()? {
+            match placed_note(row) {
+                Ok(note) => list.notes.push(note),
+                Err(error) if is_about_the_row(&error) => list.unreadable += 1,
+                Err(error) => return Err(error),
+            }
+        }
+        Ok(list)
     }
 
     fn save(&mut self, change: &Change, entry: &LogEntry) -> Result<(), StoreError> {
@@ -61,16 +71,18 @@ impl NoteStore for Store {
     }
 }
 
-impl Store {
-    fn select(&self, sql: &str, parameters: impl Params) -> Result<Vec<PlacedNote>, StoreError> {
-        let mut statement = self.connection.prepare(sql)?;
-        let mut rows = statement.query(parameters)?;
-        let mut notes = Vec::new();
-        while let Some(row) = rows.next()? {
-            notes.push(placed_note(row)?);
-        }
-        Ok(notes)
-    }
+/// Whether only the values of that one row are at fault, so the others can still be read.
+fn is_about_the_row(error: &StoreError) -> bool {
+    matches!(
+        error,
+        StoreError::Corrupt { .. }
+            | StoreError::Database(
+                rusqlite::Error::InvalidColumnType(..)
+                    | rusqlite::Error::FromSqlConversionFailure(..)
+                    | rusqlite::Error::IntegralValueOutOfRange(..)
+                    | rusqlite::Error::Utf8Error(..)
+            )
+    )
 }
 
 fn placed_note(row: &Row) -> Result<PlacedNote, StoreError> {
@@ -263,7 +275,8 @@ mod tests {
     use std::path::{Path, PathBuf};
 
     use fudy_core::{
-        Command, CommandContext, Core, Environment, LayoutChange, Outcome, PaperColor, SessionId,
+        Command, CommandContext, Core, Environment, LayoutChange, NewNote, NoteEdit, Outcome,
+        PaperColor, SessionId,
     };
     use tempfile::TempDir;
 
@@ -314,7 +327,7 @@ mod tests {
     }
 
     fn create(path: &Path) -> PlacedNote {
-        let command = Command::Create {
+        let command = Command::Create(NewNote {
             title: "Đi chợ 🛒".into(),
             body: "rau\n- [ ] cá".into(),
             color: PaperColor::Powder,
@@ -334,16 +347,17 @@ mod tests {
                 opacity: 0.5,
                 z_order: 4,
             },
-        };
+        });
         run(path, command).note
     }
 
     fn edit(id: NoteId, body: &str) -> Command {
         Command::Edit {
             id,
-            title: None,
-            body: Some(body.into()),
-            color: None,
+            change: NoteEdit {
+                body: Some(body.into()),
+                ..Default::default()
+            },
         }
     }
 
@@ -378,6 +392,13 @@ mod tests {
         core(path).note(id).unwrap()
     }
 
+    /// Every note of that state, all of which must be readable.
+    fn listed(path: &Path, state: NoteState) -> Vec<PlacedNote> {
+        let list = core(path).notes(state).unwrap();
+        assert_eq!(list.unreadable, 0);
+        list.notes
+    }
+
     #[test]
     fn every_field_survives_reopening_after_every_command() {
         let (_folder, path) = database();
@@ -388,9 +409,11 @@ mod tests {
         let commands = [
             Command::Edit {
                 id,
-                title: Some("Tiêu đề mới".into()),
-                body: Some("nội dung mới".into()),
-                color: Some(PaperColor::Ivory),
+                change: NoteEdit {
+                    title: Some("Tiêu đề mới".into()),
+                    body: Some("nội dung mới".into()),
+                    color: Some(PaperColor::Ivory),
+                },
             },
             Command::ChangeLayout {
                 id,
@@ -421,7 +444,7 @@ mod tests {
         for command in commands {
             last = run(&path, command).note;
             assert_eq!(found(&path, id), Some(last.clone()));
-            assert_eq!(core(&path).notes(last.note.state).unwrap(), [last.clone()]);
+            assert_eq!(listed(&path, last.note.state), [last.clone()]);
         }
         assert_eq!(last.note.rev, 4);
     }
@@ -437,15 +460,13 @@ mod tests {
                  updated_at)
              VALUES ('00000000-0000-7000-8000-000000000000', '', '', 'cream', 'live', 0, 1, 0, 0)",
         );
-        let ids: Vec<_> = core(&path)
-            .notes(NoteState::Live)
-            .unwrap()
+        let ids: Vec<_> = listed(&path, NoteState::Live)
             .iter()
             .map(|placed| placed.note.id)
             .collect();
         assert_eq!(ids.len(), 2);
         assert_eq!(ids[1], first);
-        assert!(core(&path).notes(NoteState::Trashed).unwrap().is_empty());
+        assert!(listed(&path, NoteState::Trashed).is_empty());
     }
 
     #[test]
@@ -566,30 +587,53 @@ mod tests {
             layout: Layout::default(),
         };
         assert_eq!(found(&path, id), Some(expected.clone()));
-        assert_eq!(core(&path).notes(NoteState::Live).unwrap(), [expected]);
+        assert_eq!(listed(&path, NoteState::Live), [expected]);
 
         sql(&path, "UPDATE notes SET deleted_at = 5");
         assert_eq!(found(&path, id), None);
-        assert!(core(&path).notes(NoteState::Live).unwrap().is_empty());
+        assert!(listed(&path, NoteState::Live).is_empty());
+    }
+
+    #[test]
+    fn an_unreadable_note_is_counted_and_the_others_are_listed() {
+        let (_folder, path) = database();
+        let good = create(&path);
+        let row = "INSERT INTO notes (id, title, body, color, state, is_private, rev,
+             created_at, updated_at) VALUES";
+        for values in [
+            // An unknown color, an id that is none and text that is not UTF-8.
+            "('00000000-0000-7000-8000-000000000001', '', '', 'bí mật', 'live', 0, 1, 0, 0)",
+            "('bí mật', '', '', 'cream', 'live', 0, 1, 0, 0)",
+            "('00000000-0000-7000-8000-000000000002', CAST(x'ff' AS TEXT), '', 'cream',
+                 'live', 0, 1, 0, 0)",
+        ] {
+            sql(&path, &format!("{row} {values}"));
+        }
+        // A position that does not fit in 32 bits.
+        sql(
+            &path,
+            &format!(
+                "{row} ('00000000-0000-7000-8000-000000000003', '', '', 'cream', 'live',
+                     0, 1, 0, 0);
+                 INSERT INTO note_layout VALUES ('00000000-0000-7000-8000-000000000003',
+                     1, 3000000000, 0, 236, NULL, '', 1, 0, 1.0, 0)"
+            ),
+        );
+
+        let list = core(&path).notes(NoteState::Live).unwrap();
+        assert_eq!(list.notes, [good]);
+        assert_eq!(list.unreadable, 4);
     }
 
     #[test]
     fn unreadable_text_is_reported_without_the_value() {
         let (_folder, path) = database();
-        create(&path);
-        for (column, statement) in [
-            ("color", "UPDATE notes SET color = 'bí mật'"),
-            (
-                "id",
-                "PRAGMA foreign_keys = OFF; UPDATE notes SET color = 'cream', id = 'bí mật'",
-            ),
-        ] {
-            sql(&path, statement);
-            let error = core(&path).notes(NoteState::Live).unwrap_err();
-            assert_eq!(error.code(), "store.corrupt");
-            let text = format!("{error} {error:?}");
-            assert!(text.contains(column), "{text}");
-            assert!(!text.contains("bí mật"), "{text}");
-        }
+        let id = create(&path).note.id;
+        sql(&path, "UPDATE notes SET color = 'bí mật'");
+        let error = core(&path).note(id).unwrap_err();
+        assert_eq!(error.code(), "store.corrupt");
+        let text = format!("{error} {error:?}");
+        assert!(text.contains("color"), "{text}");
+        assert!(!text.contains("bí mật"), "{text}");
     }
 }

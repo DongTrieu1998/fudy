@@ -11,5 +11,12 @@
   "startup.crash": "Fudy gặp lỗi bất ngờ trong lúc khởi động.",
   "startup.advice": "Hãy khởi động lại máy rồi mở lại Fudy. Nếu vẫn lỗi, hãy cài lại Fudy. Note của bạn vẫn còn (nếu gỡ trước, đừng tích ô \"Xóa luôn mọi note, ảnh và bản sao lưu\").",
   "startup.detail": "Chi tiết kỹ thuật: {detail}",
-  "startup.log": "Đã ghi lỗi vào: {path}"
+  "startup.log": "Đã ghi lỗi vào: {path}",
+  "startup.dataFile": "File dữ liệu: {path}",
+  "startup.dataTooNew": "Dữ liệu trên máy này do một bản Fudy mới hơn tạo ra, nên bản này không mở được.",
+  "startup.dataTooNew.advice": "Hãy cài bản Fudy mới nhất rồi mở lại. Note của bạn vẫn còn nguyên, Fudy chưa thay đổi gì.",
+  "startup.dataDamaged": "File dữ liệu của Fudy bị hỏng, nên Fudy không mở được.",
+  "startup.dataDamaged.advice": "Fudy giữ nguyên file này và không ghi đè. Đừng xóa nó: hãy chép cả thư mục chứa file sang nơi khác để giữ lại. Cài lại Fudy không sửa được lỗi này.",
+  "startup.data": "Không mở được dữ liệu của Fudy.",
+  "startup.data.advice": "Hãy kiểm tra ổ đĩa còn chỗ trống và bạn có quyền ghi vào thư mục dữ liệu, rồi mở lại Fudy. Note đã lưu không bị xóa."
 }

@@ -9,7 +9,7 @@ use uuid::Builder;
 
 pub use command::{
     Actor, Change, Command, CommandContext, Environment, ErrorCode, Event, LayoutChange, LogEntry,
-    NoteStore, Operation, Outcome, SessionId,
+    NewNote, NoteEdit, NoteLayout, NoteList, NoteStore, Operation, Outcome, SessionId,
 };
 pub use error::CommandError;
 pub use note::{Height, Layout, Note, NoteId, NoteState, PaperColor, PlacedNote, Position, Size};
@@ -32,7 +32,7 @@ impl<S: NoteStore, E: Environment> Core<S, E> {
         self.store.find(id)
     }
 
-    pub fn notes(&self, state: NoteState) -> Result<Vec<PlacedNote>, S::Error> {
+    pub fn notes(&self, state: NoteState) -> Result<NoteList, S::Error> {
         self.store.list(state)
     }
 
@@ -48,29 +48,21 @@ impl<S: NoteStore, E: Environment> Core<S, E> {
         }
         validate(&command).map_err(CommandError::Invalid)?;
         match command {
-            Command::Create {
-                title,
-                body,
-                color,
-                layout,
-            } => self.create(context, title, body, color, layout),
+            Command::Create(new) => self.create(context, new),
             // A trashed note can be edited: an autosave that arrives late must not lose text.
-            Command::Edit {
-                id,
-                title,
-                body,
-                color,
-            } => self.change_note(context, id, Operation::Edit, |note, _| {
-                if let Some(title) = title {
-                    note.title = title;
-                }
-                if let Some(body) = body {
-                    note.body = body;
-                }
-                if let Some(color) = color {
-                    note.color = color;
-                }
-            }),
+            Command::Edit { id, change } => {
+                self.change_note(context, id, Operation::Edit, |note, _| {
+                    if let Some(title) = change.title {
+                        note.title = title;
+                    }
+                    if let Some(body) = change.body {
+                        note.body = body;
+                    }
+                    if let Some(color) = change.color {
+                        note.color = color;
+                    }
+                })
+            }
             // Trashing twice keeps the first time: the 30 days count from it.
             Command::Trash { id } => {
                 self.change_note(context, id, Operation::Trash, |note, now| {
@@ -122,10 +114,7 @@ impl<S: NoteStore, E: Environment> Core<S, E> {
     fn create(
         &mut self,
         context: &CommandContext,
-        title: String,
-        body: String,
-        color: PaperColor,
-        layout: Layout,
+        new: NewNote,
     ) -> Result<Outcome, CommandError<S::Error>> {
         let now = self.environment.now();
         let millis = u64::try_from(now).unwrap_or_default();
@@ -133,9 +122,9 @@ impl<S: NoteStore, E: Environment> Core<S, E> {
         let placed = PlacedNote {
             note: Note {
                 id: NoteId(id.into_uuid()),
-                title,
-                body,
-                color,
+                title: new.title,
+                body: new.body,
+                color: new.color,
                 state: NoteState::Live,
                 is_private: false,
                 rev: 1,
@@ -143,7 +132,7 @@ impl<S: NoteStore, E: Environment> Core<S, E> {
                 updated_at: now,
                 trashed_at: None,
             },
-            layout,
+            layout: new.layout,
         };
         self.save(context, Operation::Create, now, &Change::Created(&placed))?;
         Ok(Outcome {
@@ -211,10 +200,10 @@ impl<S: NoteStore, E: Environment> Core<S, E> {
         let now = self.environment.now();
         self.save(context, operation, now, &change)?;
         Ok(Outcome {
-            event: Some(Event::NoteLayout {
+            event: Some(Event::NoteLayout(NoteLayout {
                 id,
                 layout: layout.clone(),
-            }),
+            })),
             note: PlacedNote {
                 note: current.note,
                 layout,
@@ -268,14 +257,12 @@ impl<S: NoteStore, E: Environment> Core<S, E> {
 /// Rejects, never clamps. The error names the field.
 fn validate(command: &Command) -> Result<(), &'static str> {
     match command {
-        Command::Create { title, layout, .. } => {
-            check_title(title)?;
-            check_size(layout.size)?;
-            check_opacity(layout.opacity)
+        Command::Create(new) => {
+            check_title(&new.title)?;
+            check_size(new.layout.size)?;
+            check_opacity(new.layout.opacity)
         }
-        Command::Edit {
-            title: Some(title), ..
-        } => check_title(title),
+        Command::Edit { change, .. } => change.title.as_deref().map_or(Ok(()), check_title),
         Command::ChangeLayout { change, .. } => {
             change.size.map_or(Ok(()), check_size)?;
             change.opacity.map_or(Ok(()), check_opacity)

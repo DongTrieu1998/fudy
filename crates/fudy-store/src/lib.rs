@@ -4,6 +4,8 @@ mod error;
 mod migrate;
 mod notes;
 
+use std::fs;
+use std::io::{self, ErrorKind};
 use std::path::Path;
 
 use rusqlite::config::DbConfig;
@@ -24,12 +26,14 @@ impl Store {
     // Tests pass their own list, to see what a broken migration leaves behind.
     fn open_with(path: &Path, migrations: &[&str]) -> Result<Self, StoreError> {
         let supported = migrations.len() as u32;
+        check_log_has_database(path)?;
         let mut connection = Connection::open(path)?;
         // Before anything that writes: a file from a newer app stays as it is. That includes the
         // checkpoint SQLite would run when closing the connection.
         connection.set_db_config(DbConfig::SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE, true)?;
         let found = migrate::version(&connection, supported)?;
-        connection.set_db_config(DbConfig::SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE, false)?;
+        // Before the upgrade and the switch to WAL, so that a damaged file stays as it is.
+        check_integrity(&connection)?;
         if found > 0 && found < supported {
             migrate::backup(&connection, path, supported)?;
         }
@@ -45,6 +49,8 @@ impl Store {
         connection.pragma_update(None, "foreign_keys", false)?;
         migrate::migrate(&mut connection, migrations)?;
         connection.pragma_update(None, "foreign_keys", true)?;
+        // Only now: a failed upgrade, too, copies nothing back into the database.
+        connection.set_db_config(DbConfig::SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE, false)?;
         Ok(Self { connection })
     }
 
@@ -66,6 +72,35 @@ impl Store {
         )?;
         Ok(())
     }
+}
+
+/// SQLite deletes the log of a database that is empty or missing, and with it the notes that were
+/// only there. A new database never has one.
+fn check_log_has_database(path: &Path) -> Result<(), StoreError> {
+    let mut log = path.as_os_str().to_owned();
+    log.push("-wal");
+    if size(path)? == 0 && size(Path::new(&log))? > 0 {
+        return Err(StoreError::Damaged);
+    }
+    Ok(())
+}
+
+/// A missing file has size 0.
+fn size(path: &Path) -> io::Result<u64> {
+    match fs::metadata(path) {
+        Ok(metadata) => Ok(metadata.len()),
+        Err(error) if error.kind() == ErrorKind::NotFound => Ok(0),
+        Err(error) => Err(error),
+    }
+}
+
+// One problem is enough to refuse the file, so SQLite stops there.
+fn check_integrity(connection: &Connection) -> Result<(), StoreError> {
+    let report: String = connection.query_row("PRAGMA quick_check(1)", [], |row| row.get(0))?;
+    if report != "ok" {
+        return Err(StoreError::Damaged);
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -159,7 +194,92 @@ mod tests {
         std::fs::write(&path, &damaged).unwrap();
 
         let error = Store::open(&path).err().unwrap();
-        assert_eq!(error.code(), "store.database");
+        assert_eq!(error.code(), "store.corrupt");
         assert_eq!(std::fs::read_to_string(&path).unwrap(), damaged);
+    }
+
+    /// A database of that schema version with a page in its middle overwritten, and with a
+    /// later write still in the log, as after a crash.
+    fn with_a_damaged_page(path: &Path, version: usize) {
+        const PAGE: usize = 4096;
+        drop(Store::open_with(path, &migrate::MIGRATIONS[..version]).unwrap());
+        let connection = Connection::open(path).unwrap();
+        connection
+            .execute_batch(
+                "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 400)
+                 INSERT INTO settings SELECT printf('%04d', i), hex(zeroblob(200)) FROM n",
+            )
+            .unwrap();
+        drop(connection);
+        let mut bytes = std::fs::read(path).unwrap();
+        let middle = bytes.len() / PAGE / 2 * PAGE;
+        bytes[middle..middle + PAGE].fill(0xA5);
+        std::fs::write(path, bytes).unwrap();
+
+        let connection = Connection::open(path).unwrap();
+        connection
+            .set_db_config(DbConfig::SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE, true)
+            .unwrap();
+        // The first key is on a page far from the damaged one.
+        connection
+            .execute("UPDATE settings SET value = 'late' WHERE key = '0001'", [])
+            .unwrap();
+    }
+
+    #[test]
+    fn a_database_with_a_damaged_page_is_left_byte_for_byte() {
+        // Of the newest version, and one that would be upgraded.
+        for version in [migrate::MIGRATIONS.len(), 1] {
+            let (folder, path) = database();
+            with_a_damaged_page(&path, version);
+            let log = folder.path().join("fudy.db-wal");
+            let read = || (std::fs::read(&path).unwrap(), std::fs::read(&log).unwrap());
+            let before = read();
+            assert!(!before.1.is_empty());
+
+            let error = Store::open(&path).err().unwrap();
+            assert_eq!(error.code(), "store.corrupt", "version {version}: {error}");
+            assert!(read() == before, "version {version}: the files changed");
+            assert!(!folder.path().join("backups").exists());
+        }
+    }
+
+    #[test]
+    fn a_log_without_its_database_is_not_thrown_away() {
+        for is_missing in [false, true] {
+            let (folder, path) = database();
+            drop(Store::open(&path).unwrap());
+            let connection = Connection::open(&path).unwrap();
+            connection
+                .set_db_config(DbConfig::SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE, true)
+                .unwrap();
+            connection
+                .execute("INSERT INTO settings VALUES ('theme', 'tối')", [])
+                .unwrap();
+            drop(connection);
+            let log = folder.path().join("fudy.db-wal");
+            let before = std::fs::read(&log).unwrap();
+            assert!(!before.is_empty());
+            if is_missing {
+                std::fs::remove_file(&path).unwrap();
+            } else {
+                std::fs::write(&path, "").unwrap();
+            }
+
+            let result = Store::open(&path);
+            assert_eq!(
+                result.err().map(|error| error.code()),
+                Some("store.corrupt")
+            );
+            assert!(std::fs::read(&log).unwrap() == before);
+            assert_eq!(path.exists(), !is_missing);
+        }
+    }
+
+    #[test]
+    fn an_empty_file_without_a_log_is_a_new_database() {
+        let (_folder, path) = database();
+        std::fs::write(&path, "").unwrap();
+        assert_eq!(Store::open(&path).unwrap().setting("theme").unwrap(), None);
     }
 }

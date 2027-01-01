@@ -3,6 +3,8 @@ dist
 target
 package-lock.json
 LICENSE
+# Written by `npm run types`.
+apps/desktop/src/api/bindings.ts
 # Frozen design reference, kept exactly as it was reviewed.
 design/prototype
 # Written by tauri-build on every build.

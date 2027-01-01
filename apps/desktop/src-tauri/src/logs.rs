@@ -11,6 +11,8 @@ use std::thread;
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 
+use crate::data;
+
 const FILE: &str = "fudy.log";
 const OLD_FILE: &str = "fudy.old.log";
 /// For each of the two files, so the log never takes much more than twice this.
@@ -30,7 +32,8 @@ pub fn error(code: &'static str, detail: &dyn Display) -> Option<PathBuf> {
     let guard = lock(&WRITING);
     // Without the lock, two rotations could overwrite each other, so only append.
     let limit = if guard.is_some() { LIMIT } else { u64::MAX };
-    let written = folder().and_then(|folder| {
+    let written = data::folder().and_then(|data| {
+        let folder = data.join("logs");
         let now = OffsetDateTime::now_utc();
         append(&folder, limit, &line(now, &version(), code, &message)?)
     });
@@ -79,17 +82,6 @@ fn lock(mutex: &Mutex<()>) -> Option<MutexGuard<'_, ()>> {
 fn report(message: fmt::Arguments<'_>) {
     // Not `eprintln!`, which panics when stderr is a closed pipe. Nowhere is left to report that.
     let _ = writeln!(io::stderr(), "{message}");
-}
-
-/// The table in docs/06-kien-truc.md, "Vị trí".
-fn folder() -> io::Result<PathBuf> {
-    let name = if cfg!(target_os = "linux") {
-        "fudy"
-    } else {
-        "Fudy"
-    };
-    let data = dirs::data_dir().ok_or_else(|| io::Error::other("no data folder"))?;
-    Ok(data.join(name).join("logs"))
 }
 
 /// A release changes the version in `tauri.conf.json` only, not the one of the crate.

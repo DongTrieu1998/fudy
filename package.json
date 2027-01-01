@@ -11,6 +11,7 @@
   "scripts": {
     "prepare": "lefthook install",
     "app": "npm run tauri -w @fudy/desktop --",
+    "types": "cargo test -p fudy-desktop --locked -- --ignored write_bindings",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "docs:check": "node scripts/check-docs.mjs",
