@@ -95,6 +95,8 @@ Thứ tự xử lý một lệnh:
 4. Ghi thay đổi và nhật ký trong **cùng một giao dịch**.
 5. Phát sự kiện cho mọi cửa sổ.
 
+Lệnh không làm đổi gì thì không ghi, không tăng `rev`, không phát sự kiện. Đổi vị trí và cách hiển thị cũng không tăng `rev`, để việc kéo note không gây xung đột với việc đang sửa chữ.
+
 | Sự kiện            | Khi nào                                  |
 | ------------------ | ---------------------------------------- |
 | `note.changed`     | Nội dung, thuộc tính hoặc trạng thái đổi |
@@ -227,7 +229,8 @@ erDiagram
   notes ||--o{ change_log : ""
 
   notes {
-    text id PK "UUIDv7"
+    int row_id PK
+    text id UK "UUIDv7"
     text title
     text body "Markdown rút gọn"
     text color "khóa màu"
@@ -300,9 +303,10 @@ Ngoài ra có `settings` (khóa, giá trị), `packs` (gói đã cài, phiên b�
 - **Thời gian** lưu dạng mili giây UTC. Múi giờ chỉ áp dụng khi hiển thị và khi hiểu câu ghi nhanh.
 - **Nội dung** là tập con Markdown: đoạn văn, đậm, nghiêng, gạch ngang, liên kết, danh sách việc, ảnh dạng `![](asset:<hash>)`. Thứ khác giữ nguyên thành chữ, không bao giờ bị bỏ.
 - **Vị trí tách khỏi nội dung.** `note_layout` thuộc về từng máy, sau này không đồng bộ.
+- **Nhật ký:** người dùng sửa hoặc chuyển liên tiếp một note trong cùng một phiên thì chung một dòng `change_log`, giữ bản trước lần đầu; quá một giờ kể từ dòng đó thì mở dòng mới, vì Fudy nằm ở khay hàng tuần và một dòng không được lùi về tận đầu phiên. Lý do: tự lưu chạy mỗi giây, chép cả nội dung mỗi lần sẽ đầy đĩa. Các nguồn khác mỗi lần ghi một dòng, để hoàn tác được từng lần.
 - **Tìm kiếm:** chữ được đưa về dạng thường, bỏ dấu và đổi `đ` thành `d` bằng cùng một hàm, lúc lập chỉ mục cũng như lúc tìm.
 - **An toàn khi ghi:** chế độ WAL, `synchronous=FULL`, khóa ngoại bật.
-- **Migration:** đánh số tăng dần, chạy trong một giao dịch, sao file trước khi chạy. Không sửa migration đã phát hành.
+- **Migration:** đánh số tăng dần, chạy trong một giao dịch, sao file trước khi chạy. Không sửa migration đã phát hành. Bản sao nằm ở `backups/before-schema-<phiên bản mới>.db`; không sao được thì không nâng cấp.
 - **Xóa hẳn:** xóa nội dung, ảnh và nhật ký của note, chỉ giữ `id` và `deleted_at`.
 
 ### Sẵn sàng cho đồng bộ
@@ -324,7 +328,7 @@ Chưa làm đồng bộ, nhưng ba thứ phải có từ P1 vì thêm sau rất 
 
 ## Xử lý lỗi
 
-- Lỗi nghiệp vụ có mã ổn định (`note.conflict`, `permission.denied`). Giao diện dịch mã thành câu cho người dùng, kèm việc có thể làm tiếp.
+- Lỗi nghiệp vụ có mã ổn định (`note.conflict`, `note.not_found`, `note.invalid`, `permission.denied`). Giao diện dịch mã thành câu cho người dùng, kèm việc có thể làm tiếp.
 - Lỗi kỹ thuật ghi vào `logs/`, không có nội dung note, tiêu đề, nhãn hay tên ứng dụng.
 - Mỗi lỗi là một dòng trong `logs/fudy.log`. Trước khi file vượt 512 KiB, nó được đổi tên thành `fudy.old.log`, đè lên bản cũ hơn, nên nhật ký chiếm tối đa khoảng 1 MiB.
 - Khi code panic, chỉ ghi vị trí trong mã nguồn, không ghi thông báo đi kèm, vì thông báo có thể trích lại nguyên văn nội dung note.

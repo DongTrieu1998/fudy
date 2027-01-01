@@ -6,7 +6,10 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+fudy-core = { path = "../fudy-core" }
 rusqlite = { version = "0.44", features = ["bundled"] }
+serde = "1"
+serde_json = "1"
 thiserror = "2"
 
 [dev-dependencies]

@@ -2,9 +2,11 @@
 
 mod error;
 mod migrate;
+mod notes;
 
 use std::path::Path;
 
+use rusqlite::config::DbConfig;
 use rusqlite::{Connection, OptionalExtension};
 
 pub use error::StoreError;
@@ -16,9 +18,21 @@ pub struct Store {
 impl Store {
     /// Opens the database, creating or upgrading it as needed. The folder must exist.
     pub fn open(path: &Path) -> Result<Self, StoreError> {
+        Self::open_with(path, migrate::MIGRATIONS)
+    }
+
+    // Tests pass their own list, to see what a broken migration leaves behind.
+    fn open_with(path: &Path, migrations: &[&str]) -> Result<Self, StoreError> {
+        let supported = migrations.len() as u32;
         let mut connection = Connection::open(path)?;
-        // Before anything that writes: a file from a newer app stays as it is.
-        migrate::version(&connection)?;
+        // Before anything that writes: a file from a newer app stays as it is. That includes the
+        // checkpoint SQLite would run when closing the connection.
+        connection.set_db_config(DbConfig::SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE, true)?;
+        let found = migrate::version(&connection, supported)?;
+        connection.set_db_config(DbConfig::SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE, false)?;
+        if found > 0 && found < supported {
+            migrate::backup(&connection, path, supported)?;
+        }
         // SQLite answers with the mode it really uses instead of failing.
         let mode: String =
             connection.pragma_update_and_check(None, "journal_mode", "WAL", |row| row.get(0))?;
@@ -26,8 +40,11 @@ impl Store {
             return Err(StoreError::JournalMode(mode));
         }
         connection.pragma_update(None, "synchronous", "FULL")?;
+        // Off while migrating, because rebuilding a table drops it. It cannot change inside a
+        // transaction, so `migrate` checks the references itself.
+        connection.pragma_update(None, "foreign_keys", false)?;
+        migrate::migrate(&mut connection, migrations)?;
         connection.pragma_update(None, "foreign_keys", true)?;
-        migrate::migrate(&mut connection)?;
         Ok(Self { connection })
     }
 
@@ -79,18 +96,21 @@ mod tests {
     }
 
     #[test]
-    fn settings_is_the_only_table() {
+    fn tables_match_the_schema() {
         let (_folder, path) = database();
         let store = Store::open(&path).unwrap();
         let tables: String = store
             .connection
             .query_row(
-                "SELECT group_concat(name) FROM sqlite_schema WHERE type = 'table'",
+                "SELECT group_concat(name ORDER BY name) FROM sqlite_schema WHERE type = 'table'",
                 [],
                 |row| row.get(0),
             )
             .unwrap();
-        assert_eq!(tables, "settings");
+        assert_eq!(
+            tables,
+            "change_log,note_layout,notes,settings,sqlite_sequence"
+        );
     }
 
     #[test]

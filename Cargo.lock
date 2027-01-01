@@ -921,6 +921,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "fudy-core"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror 2.0.28",
+ "uuid",
+]
+
+[[package]]
 name = "fudy-desktop"
 version = "0.0.0"
 dependencies = [
@@ -938,7 +948,10 @@ dependencies = [
 name = "fudy-store"
 version = "0.0.0"
 dependencies = [
+ "fudy-core",
  "rusqlite",
+ "serde",
+ "serde_json",
  "tempfile",
  "thiserror 2.0.28",
 ]
