@@ -99,6 +99,29 @@ Hình tờ giấy vẽ bằng vector theo kích thước thật của note, nên
 
 Thanh dock trong bản mẫu chỉ để trình diễn. Bản thật dùng khay hệ thống và phím tắt.
 
+## Nút
+
+Component "Nút" trên Penpot, có hai loại (Chính, Phụ), năm trạng thái, sáng và tối.
+
+Cao 38 px, lề ngang 16 px (`space.md`), bo góc 10 px (`radius.button`), chữ 14 px đậm 500, rộng theo chữ. Đổi trạng thái không làm đổi kích thước, viền luôn vẽ vào trong.
+
+| Loại  | Trạng thái     | Nền                     | Chữ     | Viền trong   |
+| ----- | -------------- | ----------------------- | ------- | ------------ |
+| Chính | Thường         | `ink`                   | `panel` | Không có     |
+| Chính | Rê chuột       | `soft`                  | `panel` | Không có     |
+| Chính | Đang bấm       | `ink`                   | `panel` | 2 px, `soft` |
+| Chính | Có con trỏ     | `ink`                   | `panel` | Không có     |
+| Chính | Không bấm được | `line`                  | `soft`  | Không có     |
+| Phụ   | Thường         | `panel`                 | `ink`   | 1 px, `line` |
+| Phụ   | Rê chuột       | Sáng `side`, tối `line` | `ink`   | 1 px, `soft` |
+| Phụ   | Đang bấm       | Sáng `line`, tối `side` | `ink`   | 2 px, `soft` |
+| Phụ   | Có con trỏ     | `panel`                 | `ink`   | 1 px, `soft` |
+| Phụ   | Không bấm được | `side`                  | `soft`  | 1 px, `line` |
+
+- Tên màu là token `ui.*` ở chế độ sáng và `ui.dark.*` ở chế độ tối, giá trị ở mục [Màu giao diện](#màu-giao-diện).
+- "Có con trỏ" là khi đi tới nút bằng bàn phím: thêm vòng 2 px màu `ink` nằm ngoài, cách nút 2 px, bo góc 14 px (`radius.panel`). Vòng không được bị khung chứa cắt mất.
+- Nút đặt được trên cả nền bảng và nền phụ.
+
 ## Giới thiệu và cập nhật
 
 Component "Cửa sổ Giới thiệu", "Khay hệ thống" và "Công tắc" trên Penpot. Hành vi ở thẻ [F-REL-02](https://trello.com/c/m0JpGfk4).
