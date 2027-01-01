@@ -27,6 +27,10 @@
       "nsis": {
         "installMode": "currentUser",
         "languages": ["English", "Vietnamese"],
+        "customLanguageFiles": {
+          "English": "installer/English.nsh",
+          "Vietnamese": "installer/Vietnamese.nsh"
+        },
         "installerIcon": "icons/icon.ico",
         "installerHooks": "installer/hooks.nsh"
       }

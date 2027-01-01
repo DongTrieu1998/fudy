@@ -47,5 +47,13 @@ mod tests {
             nsis["languages"],
             serde_json::json!(["English", "Vietnamese"])
         );
+        // Without these files, the installer silently falls back to the wording of Tauri.
+        assert_eq!(
+            nsis["customLanguageFiles"],
+            serde_json::json!({
+                "English": "installer/English.nsh",
+                "Vietnamese": "installer/Vietnamese.nsh"
+            })
+        );
     }
 }
