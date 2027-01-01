@@ -1,5 +1,5 @@
-// Installs, runs and uninstalls Fudy for real, to check F-REL-01. It deletes Fudy's data, so it
-// only runs in CI, and refuses to start if anything of Fudy is already there.
+// Installs, runs and uninstalls Fudy for real, to check F-REL-01 and F-SYS-01/A1. It deletes
+// Fudy's data, so it only runs in CI, and refuses to start if anything of Fudy is already there.
 // Usage: node scripts/check-installer.mjs <path to the setup.exe>
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -12,6 +12,8 @@ const APP = 'fudy-desktop.exe';
 const UNINSTALL_KEY = String.raw`Software\Microsoft\Windows\CurrentVersion\Uninstall\Fudy`;
 const WEBVIEW_CLIENT = String.raw`Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}`;
 const MARKER = 'written by check-installer';
+// A lone surrogate, which is not valid Unicode. Node cannot pass one, PowerShell can.
+const BAD_ARGUMENT = '([string][char]0xD800)';
 
 function expect(condition, message) {
   if (!condition) throw new Error(typeof message === 'function' ? message() : message);
@@ -59,11 +61,14 @@ async function query(...args) {
   return code === 0 ? stdout : null;
 }
 
-async function isAppRunning() {
-  const { code, stdout } = await run('tasklist.exe', ['/FI', `IMAGENAME eq ${APP}`, '/NH']);
+async function appPids() {
+  const args = ['/FI', `IMAGENAME eq ${APP}`, '/FO', 'CSV', '/NH'];
+  const { code, stdout } = await run('tasklist.exe', args);
   expect(code === 0, `tasklist exited with ${code}`);
-  return stdout.toLowerCase().includes(APP);
+  return [...stdout.matchAll(/^"[^"]*","(\d+)"/gm)].map((match) => Number(match[1]));
 }
+
+const isAppRunning = async () => (await appPids()).length > 0;
 
 async function powershell(command) {
   // Without this, a failed command still exits with 0.
@@ -76,6 +81,28 @@ async function powershell(command) {
 async function hasChildProcess(pid) {
   const children = `Get-CimInstance Win32_Process -Filter 'ParentProcessId=${pid}'`;
   return (await powershell(`@(${children}).Count`)) !== '0';
+}
+
+// PowerShell also ends a single-quoted string at a typographic quote.
+const quoted = (text) => `'${text.replace(/['\u2018-\u201b]/g, '$&$&')}'`;
+
+// The process id that owns the visible window of that title, or 0 when there is none. Not
+// MainWindowTitle: the single-instance plugin keeps a technical window that counts as visible.
+async function visibleWindowOwner(title) {
+  const imports = [
+    'public static extern IntPtr FindWindowW(string className, string title);',
+    'public static extern bool IsWindowVisible(IntPtr window);',
+    'public static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);',
+  ].map((method) => `[DllImport("user32.dll", CharSet = CharSet.Unicode)] ${method}`);
+  const command = [
+    `$user32 = Add-Type -Name User32 -Namespace Check -PassThru -MemberDefinition '${imports.join(' ')}'`,
+    // A plain $null would reach the function as an empty class name, which matches nothing.
+    `$window = $user32::FindWindowW([NullString]::Value, ${quoted(title)})`,
+    '$owner = [uint32]0',
+    'if ($user32::IsWindowVisible($window)) { $null = $user32::GetWindowThreadProcessId($window, [ref]$owner) }',
+    '$owner',
+  ];
+  return Number(await powershell(command.join('; ')));
 }
 
 // Asks Windows, as the installer does: the environment variables may point elsewhere.
@@ -164,7 +191,57 @@ async function main(argument) {
     }
   }
 
+  const log = join(dataDir, 'logs', 'fudy.log');
+  const expectNoLog = () =>
+    expect(!existsSync(log), () => `the app logged an error:\n${readFileSync(log, 'utf8')}`);
+
+  const startWithBadArgument = () =>
+    `$app = Start-Process -FilePath ${quoted(app)} -ArgumentList ${BAD_ARGUMENT} -PassThru`;
+
+  async function firstStartWithBadArgument() {
+    // Without reading it back, this would also pass if the argument got lost on the way.
+    const arrived = `(Get-CimInstance Win32_Process -Filter "ProcessId=$($app.Id)").CommandLine.Contains(${BAD_ARGUMENT})`;
+    const pid = Number(
+      await powershell(
+        `${startWithBadArgument()}; if (-not ${arrived}) { $app.Kill(); throw 'the argument got lost' }; $app.Id`,
+      ),
+    );
+    try {
+      await sleep(5000);
+      expect((await appPids()).includes(pid), 'the app exited early');
+      expectNoLog();
+    } finally {
+      // Gone already when it exited by itself.
+      if ((await appPids()).includes(pid)) process.kill(pid);
+    }
+    await waitFor('the app to close', async () => !(await isAppRunning()));
+  }
+
   let running;
+
+  // A second start must hand over to the running app and leave it as the only process.
+  async function expectHandOver(startSecond) {
+    const code = await startSecond();
+    expect(code === 0, `the second start exited with ${code}`);
+    const pids = await appPids();
+    expect(
+      pids.length === 1 && pids[0] === running.pid,
+      `expected only process ${running.pid}, found ${pids.join(', ') || 'none'}`,
+    );
+  }
+
+  const startPlain = async () => (await run(app, [], { timeout: 30_000 })).code;
+
+  // Reading the handle at once is what makes PowerShell know the exit code later.
+  const startBad = async () =>
+    Number(
+      await powershell(
+        `${startWithBadArgument()}; $null = $app.Handle; ` +
+          `if (-not $app.WaitForExit(30000)) { $app.Kill(); throw 'the second start did not exit' }; ` +
+          '$app.ExitCode',
+      ),
+    );
+
   async function startApp() {
     running = spawn(app, [], { stdio: 'ignore' });
     let failure;
@@ -173,8 +250,7 @@ async function main(argument) {
     expect(!failure, `the app did not start: ${failure?.message}`);
     expect(running.exitCode === null, `the app exited early with ${running.exitCode}`);
     // A failed start waits behind a message, so only the log tells it from a good one.
-    const log = join(dataDir, 'logs', 'fudy.log');
-    expect(!existsSync(log), () => `the app logged an error:\n${readFileSync(log, 'utf8')}`);
+    expectNoLog();
   }
 
   const appToClose = () =>
@@ -209,7 +285,30 @@ async function main(argument) {
       'WebView2 is missing after installing',
     );
 
+    step('a first start takes an argument that is not valid Unicode (F-SYS-01/A1)');
+    await firstStartWithBadArgument();
+
     step('the app starts and keeps running');
+    await startApp();
+
+    step('opening Fudy again shows About in the running app (F-SYS-01/A1)');
+    const { 'about.title': aboutTitle } = JSON.parse(
+      readFileSync(new URL('../apps/desktop/locales/vi.json', import.meta.url), 'utf8'),
+    );
+    expect((await visibleWindowOwner(aboutTitle)) === 0, 'About is open before the second start');
+    await expectHandOver(startPlain);
+    await waitFor('the About window of the running app', async () => {
+      expectNoLog();
+      return (await visibleWindowOwner(aboutTitle)) === running.pid;
+    });
+
+    step('a second start takes an argument that is not valid Unicode (F-SYS-01/A1)');
+    await expectHandOver(startBad);
+    expectNoLog();
+
+    // Asked to close while About is still loading, tao 0.38.1 logs a panic before it exits (FUDY-68).
+    running.kill();
+    await appToClose();
     await startApp();
 
     step('uninstalling while the app runs keeps the data');
@@ -217,6 +316,7 @@ async function main(argument) {
     for (const file of dataFiles) writeFileSync(file, MARKER);
     await uninstallAsUser();
     await appToClose();
+    expectNoLog();
     expectData('after uninstalling');
 
     step('reinstalling keeps the data (F-REL-01/A2)');
@@ -227,6 +327,7 @@ async function main(argument) {
     await startApp();
     await install();
     await appToClose();
+    expectNoLog();
     expectData('after installing over the running app');
 
     step('an update never deletes the data');

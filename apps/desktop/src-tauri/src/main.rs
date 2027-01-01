@@ -11,7 +11,13 @@ use tauri::RunEvent;
 
 fn main() {
     startup::watch_panics();
-    let app = match tauri::Builder::default().build(tauri::generate_context!()) {
+    let builder = tauri::Builder::default()
+        // Must stay the first plugin: a second process has to exit before anything else runs.
+        // It has no arguments to act on yet, and there are no notes, so show About.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            about::show(app)
+        }));
+    let app = match builder.build(tauri::generate_context!()) {
         Ok(app) => app,
         Err(error) => startup::fail(startup::APP, &error),
     };

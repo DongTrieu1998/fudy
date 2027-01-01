@@ -70,7 +70,7 @@ Trong sơ đồ tổng thể, mũi tên từ `fudy-core` là hướng gọi lúc
 
 ## Tiến trình và cửa sổ
 
-- **Tiến trình chính:** giữ database, bộ hẹn giờ, phím tắt, khay hệ thống. Chỉ có một phiên cho mỗi người dùng.
+- **Tiến trình chính:** giữ database, bộ hẹn giờ, phím tắt, khay hệ thống. Chỉ có một phiên cho mỗi người dùng. Mở Fudy lần nữa thì gọi phiên đang chạy, phiên này hiện cửa sổ Giới thiệu khi chưa có note.
 - **Webview:** note, ô ghi nhanh, trang quản lý. Ô ghi nhanh được tạo sẵn và ẩn đi để mở tức thì. Trang quản lý chỉ tạo khi mở.
 - **`fudy-mcp`:** tiến trình nhỏ do ứng dụng AI khởi chạy, không đọc database.
 - **Cách dựng note:** mỗi màn hình có tối đa hai lớp phủ trong suốt, một cho note ghim, một cho note bỏ ghim, xem [ADR 0009](adr/0009-cach-dung-cua-so-note.md). Giao diện note là một component React nhận mã note, không phụ thuộc vào lớp đang chứa nó, để còn đường lùi.

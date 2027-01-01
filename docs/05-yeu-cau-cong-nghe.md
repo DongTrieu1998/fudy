@@ -52,6 +52,7 @@ Phiên bản ổn định mới nhất vào ngày 29/12/2026, dùng làm mốc k
 | Database           | SQLite qua `rusqlite`, biên dịch kèm   | 0.44        | P1       |
 | API Windows        | crate `windows`                        | 0.101       | P0       |
 | Phím tắt           | `tauri-plugin-global-shortcut`         | 2.4         | P0       |
+| Một phiên chạy     | `tauri-plugin-single-instance`         | 2.5         | P1       |
 | Cập nhật           | `tauri-plugin-updater`                 | 2.14        | P1       |
 | MCP                | `rmcp`, chuẩn MCP 2026-07-28           | 3.17        | P4       |
 | Plugin             | `wasmtime`, hoặc `extism` dựng trên nó | 52.0 / 1.42 | P7       |
