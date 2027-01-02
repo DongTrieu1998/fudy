@@ -114,23 +114,31 @@ async function hasChildProcess(pid) {
 // PowerShell also ends a single-quoted string at a typographic quote.
 const quoted = (text) => `'${text.replace(/['\u2018-\u201b]/g, '$&$&')}'`;
 
-// The process id that owns the visible window of that title, or 0 when there is none. Not
-// MainWindowTitle: the single-instance plugin keeps a technical window that counts as visible.
-async function visibleWindowOwner(title) {
+// Makes `$user32` in a PowerShell command.
+const ADD_USER32 = (() => {
   const imports = [
     'public static extern IntPtr FindWindowW(string className, string title);',
+    'public static extern IntPtr FindWindowExW(IntPtr parent, IntPtr after, string className, string title);',
     'public static extern bool IsWindowVisible(IntPtr window);',
     'public static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);',
+    'public static extern IntPtr SendMessageTimeoutW(IntPtr window, uint message, IntPtr wParam, IntPtr lParam, uint flags, uint timeout, out IntPtr result);',
   ].map((method) => `[DllImport("user32.dll", CharSet = CharSet.Unicode)] ${method}`);
-  const command = [
-    `$user32 = Add-Type -Name User32 -Namespace Check -PassThru -MemberDefinition '${imports.join(' ')}'`,
+  return `$user32 = Add-Type -Name User32 -Namespace Check -PassThru -MemberDefinition '${imports.join(' ')}'`;
+})();
+
+// Sets `$owner` to the process id that owns the visible window of that title, or to 0 when there
+// is none. Not MainWindowTitle: the single-instance plugin keeps a technical window that counts
+// as visible.
+const findOwner = (title) =>
+  [
     // A plain $null would reach the function as an empty class name, which matches nothing.
     `$window = $user32::FindWindowW([NullString]::Value, ${quoted(title)})`,
     '$owner = [uint32]0',
     'if ($user32::IsWindowVisible($window)) { $null = $user32::GetWindowThreadProcessId($window, [ref]$owner) }',
-    '$owner',
-  ];
-  return Number(await powershell(command.join('; ')));
+  ].join('; ');
+
+async function visibleWindowOwner(title) {
+  return Number(await powershell([ADD_USER32, findOwner(title), '$owner'].join('; ')));
 }
 
 // Asks Windows, as the installer does: the environment variables may point elsewhere.
@@ -304,6 +312,34 @@ async function main(argument) {
     });
   }
 
+  // Opens About in the running app and, while it loads, asks that app to end the way Windows and
+  // the installer do. One command, because PowerShell takes too long to start.
+  async function endSessionWhileAboutLoads(delay) {
+    const command = [
+      ADD_USER32,
+      `Start-Process -FilePath ${quoted(app)}`,
+      '$end = (Get-Date).AddSeconds(60)',
+      `while ($true) { ${findOwner(texts['about.title'])}; ` +
+        `if ($owner -eq ${running.pid}) { break }; ` +
+        `if ((Get-Date) -gt $end) { throw 'About did not show' }; ` +
+        'Start-Sleep -Milliseconds 10 }',
+      `Start-Sleep -Milliseconds ${delay}`,
+      // The window of tao that hears of the end of the session.
+      '$target = [IntPtr]::Zero',
+      'do { $target = $user32::FindWindowExW([IntPtr]::Zero, $target, ' +
+        `'Tao Thread Event Target', [NullString]::Value); ` +
+        `if ($target -eq [IntPtr]::Zero) { throw 'the app has no event loop window' }; ` +
+        '$owner = [uint32]0; $null = $user32::GetWindowThreadProcessId($target, [ref]$owner) ' +
+        `} until ($owner -eq ${running.pid})`,
+      '$result = [IntPtr]::Zero',
+      // WM_QUERYENDSESSION, then WM_ENDSESSION, both with ENDSESSION_CLOSEAPP. The app exits
+      // while it handles the second, so that one has no result.
+      '$null = $user32::SendMessageTimeoutW($target, 0x11, [IntPtr]0, [IntPtr]1, 0, 10000, [ref]$result)',
+      '$null = $user32::SendMessageTimeoutW($target, 0x16, [IntPtr]1, [IntPtr]1, 0, 10000, [ref]$result)',
+    ];
+    await powershell(command.join('; '));
+  }
+
   // F-DATA-01/A1
   async function startWhereNothingMayBeWritten() {
     const probe = join(installDir, 'probe');
@@ -413,9 +449,22 @@ async function main(argument) {
     await expectHandOver(startBad);
     expectNoLog();
 
-    // Asked to close while About is still loading, tao 0.38.1 logs a panic before it exits (FUDY-68).
+    step('asked to close while About is loading, the app closes its data first (FUDY-68)');
+    // About is open already, so start over each time.
     running.kill();
     await appToClose();
+    const sqliteLog = `${databaseFile}-wal`;
+    for (const delay of [0, 100, 300]) {
+      await startApp();
+      expect(existsSync(sqliteLog), `${sqliteLog} is missing while the app runs`);
+      await endSessionWhileAboutLoads(delay);
+      await appToClose();
+      // The second Fudy too, or the next start would hand over to it.
+      await waitFor('every Fudy to close', async () => !(await isAppRunning()));
+      expect(running.exitCode === 0, `the app exited with ${running.exitCode}`);
+      expectNoLog();
+      expect(!existsSync(sqliteLog), `the app left ${sqliteLog} behind`);
+    }
 
     step('the app runs where it may not write to its own folder (F-DATA-01/A1)');
     await startWhereNothingMayBeWritten();
@@ -439,6 +488,8 @@ async function main(argument) {
     step('uninstalling while the app runs keeps the data');
     mkdirSync(join(dataDir, 'assets'), { recursive: true });
     writeFileSync(marker, MARKER);
+    // So that the uninstaller meets an open window, which may still be loading.
+    await openAbout();
     await uninstallAsUser();
     await appToClose();
     expectNoLog();

@@ -7,6 +7,8 @@ use crate::text::text;
 
 pub const ABOUT_TEXT: &str = "tray.about";
 pub const QUIT_TEXT: &str = "tray.quit";
+/// Of the tray icon.
+pub const ID: &str = "fudy";
 
 const ABOUT: &str = "about";
 const QUIT: &str = "quit";
@@ -19,7 +21,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         .separator()
         .item(&quit)
         .build()?;
-    TrayIconBuilder::new()
+    TrayIconBuilder::with_id(ID)
         .icon(tauri::include_image!("icons/icon.png"))
         .tooltip("Fudy")
         .menu(&menu)

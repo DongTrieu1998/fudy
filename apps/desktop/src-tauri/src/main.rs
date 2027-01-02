@@ -5,6 +5,7 @@ mod about;
 #[cfg(test)]
 mod bindings;
 mod data;
+mod exit;
 #[cfg(feature = "layer-test")]
 mod layer_test;
 mod layers;
@@ -136,6 +137,8 @@ fn main() {
         // Not in `setup`: Tauri panics when that returns an error. Here it can be handled.
         // The database first: nothing of Fudy shows before its data is there.
         RunEvent::Ready => {
+            // First, so that a request to end is heard while the rest starts.
+            exit::watch_session_end(app);
             open_data(app);
             match tray::create(app) {
                 Ok(()) => startup::succeeded(),
@@ -147,9 +150,8 @@ fn main() {
         RunEvent::ExitRequested {
             code: None, api, ..
         } => api.prevent_exit(),
-        RunEvent::ExitRequested { code: Some(_), .. } | RunEvent::Exit => {
-            app.state::<Layers>().begin_exit()
-        }
+        // `Exit` does not come in every case, so nothing may rely on it alone.
+        RunEvent::ExitRequested { code: Some(_), .. } | RunEvent::Exit => exit::prepare(app),
         _ => {}
     });
 }

@@ -1,7 +1,8 @@
-//! OS-specific helpers for note layers. All `unsafe` in the workspace lives in the Windows
-//! modules of this crate; nothing here depends on Tauri.
+//! OS-specific helpers for note layers and for the end of the session. All `unsafe` in the
+//! workspace lives in the Windows modules of this crate; nothing here depends on Tauri.
 
 pub mod overlay;
+pub mod session;
 pub mod shape;
 
 #[cfg(windows)]

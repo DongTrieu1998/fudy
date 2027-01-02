@@ -1,7 +1,10 @@
 //! The note commands of the webview: one per operation, so that a window can be granted exactly
 //! what it needs. No capability grants them yet.
 
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, PoisonError, TryLockError};
+use std::thread;
+use std::time::{Duration, Instant};
 
 use fudy_core::{
     Actor, Command, CommandContext, CommandError, Core, Event, LayoutChange, NewNote, NoteEdit,
@@ -17,37 +20,78 @@ use crate::logs;
 
 type Notes = Core<Store, SystemEnvironment>;
 
-/// The open database. The session id is made here, once per process: the webview has no say in
-/// who it is.
+/// How often `close` looks again.
+const CLOSE_PAUSE: Duration = Duration::from_millis(5);
+
+/// The database, open until `close`. The session id is made here, once per process: the webview
+/// has no say in who it is.
 pub struct Database {
-    core: Arc<Mutex<Notes>>,
+    core: Arc<Mutex<Option<Notes>>>,
+    closing: AtomicBool,
     session: SessionId,
 }
 
 impl Database {
     pub fn new(core: Notes) -> Self {
         Self {
-            core: Arc::new(Mutex::new(core)),
+            core: Arc::new(Mutex::new(Some(core))),
+            closing: AtomicBool::new(false),
             session: SessionId(Uuid::new_v4().to_string()),
         }
     }
 
     /// Runs the work away from the UI thread and the async workers, one at a time.
-    async fn run<T: Send + 'static>(
+    fn run<T: Send + 'static>(
         &self,
         work: impl FnOnce(&mut Notes) -> Result<T, CommandFailure> + Send + 'static,
-    ) -> Result<T, CommandFailure> {
+    ) -> impl Future<Output = Result<T, CommandFailure>> {
+        // Cloned and spawned now, not at the first poll: `close` waits for every clone.
         let core = Arc::clone(&self.core);
-        tauri::async_runtime::spawn_blocking(move || {
+        let task = tauri::async_runtime::spawn_blocking(move || {
             // A poisoned lock is safe to use: an unfinished transaction is rolled back.
-            work(&mut core.lock().unwrap_or_else(PoisonError::into_inner))
-        })
-        .await
-        .unwrap_or_else(|_| {
-            // Not the error itself: it quotes the panic message, which may quote a note.
-            logs::error("command.task", &"a background task failed");
-            Err(CommandFailure::new("command.task"))
-        })
+            match core.lock().unwrap_or_else(PoisonError::into_inner).as_mut() {
+                Some(core) => work(core),
+                None => Err(CommandFailure::new("app.closing")),
+            }
+        });
+        async {
+            task.await.unwrap_or_else(|_| {
+                // Not the error itself: it quotes the panic message, which may quote a note.
+                logs::error("command.task", &"a background task failed");
+                Err(CommandFailure::new("command.task"))
+            })
+        }
+    }
+
+    /// Closes the database once the work accepted so far is done, so that everything is in
+    /// `fudy.db`. At the limit it closes with work still waiting, and returns false only if the
+    /// database was in use even then. Only the first call does anything: quitting asks twice, and
+    /// must not wait twice.
+    pub fn close(&self, limit: Duration) -> bool {
+        if self.closing.swap(true, Ordering::SeqCst) {
+            return true;
+        }
+        let deadline = Instant::now() + limit;
+        loop {
+            let late = Instant::now() >= deadline;
+            // Never `lock`: work that hangs must not keep the app from ending.
+            let guard = match self.core.try_lock() {
+                Ok(guard) => Some(guard),
+                Err(TryLockError::Poisoned(poisoned)) => Some(poisoned.into_inner()),
+                Err(TryLockError::WouldBlock) => None,
+            };
+            if let Some(mut core) = guard
+                && (late || Arc::strong_count(&self.core) == 1)
+            {
+                // Dropping it makes SQLite copy its log into the database and delete the log.
+                core.take();
+                return true;
+            }
+            if late {
+                return false;
+            }
+            thread::sleep(CLOSE_PAUSE);
+        }
     }
 
     async fn write<R: Runtime>(
@@ -232,6 +276,7 @@ pub async fn restore_note<R: Runtime>(
 #[cfg(test)]
 mod tests {
     use std::path::Path;
+    use std::sync::mpsc;
 
     use fudy_core::{Layout, NoteLayout, PaperColor};
     use uuid::Uuid;
@@ -265,6 +310,115 @@ mod tests {
 
     fn open(folder: &Path) -> Notes {
         data::open(folder).unwrap()
+    }
+
+    const LONG: Duration = Duration::from_secs(60);
+    const SHORT: Duration = Duration::from_millis(20);
+
+    fn live_notes(folder: &Path) -> usize {
+        open(folder).notes(NoteState::Live).unwrap().notes.len()
+    }
+
+    /// Accepts work that creates a note.
+    fn accept_create(database: &Database) -> impl Future<Output = Result<(), CommandFailure>> {
+        database.run(|core| {
+            create(core);
+            Ok(())
+        })
+    }
+
+    #[test]
+    fn closing_leaves_everything_in_the_database_file() {
+        let folder = tempfile::tempdir().unwrap();
+        let log = folder.path().join("fudy.db-wal");
+        let database = Database::new(open(folder.path()));
+        assert!(tauri::async_runtime::block_on(accept_create(&database)).is_ok());
+        assert!(log.exists());
+
+        assert!(database.close(LONG));
+
+        assert!(!log.exists());
+        assert_eq!(live_notes(folder.path()), 1);
+    }
+
+    #[test]
+    fn a_command_after_closing_is_refused() {
+        let folder = tempfile::tempdir().unwrap();
+        let database = Database::new(open(folder.path()));
+        assert!(database.close(LONG));
+
+        let refused = tauri::async_runtime::block_on(accept_create(&database));
+
+        assert_eq!(refused.err().unwrap().code, "app.closing");
+        assert_eq!(live_notes(folder.path()), 0);
+    }
+
+    #[test]
+    fn closing_waits_for_the_work_accepted_before() {
+        let folder = tempfile::tempdir().unwrap();
+        let database = Database::new(open(folder.path()));
+        let (release, held) = mpsc::channel::<()>();
+        let slow = database.run(move |core| {
+            held.recv().unwrap();
+            create(core);
+            Ok(())
+        });
+        // Accepted too, but most likely still waiting for its turn.
+        let queued = accept_create(&database);
+
+        thread::scope(|scope| {
+            let closing = scope.spawn(|| database.close(LONG));
+            // Long enough for a close that does not wait to be over.
+            thread::sleep(Duration::from_millis(50));
+            assert!(!closing.is_finished());
+            release.send(()).unwrap();
+            assert!(closing.join().unwrap());
+        });
+
+        assert!(tauri::async_runtime::block_on(slow).is_ok());
+        assert!(tauri::async_runtime::block_on(queued).is_ok());
+        assert_eq!(live_notes(folder.path()), 2);
+    }
+
+    #[test]
+    fn closing_gives_up_while_the_database_is_in_use() {
+        let folder = tempfile::tempdir().unwrap();
+        let database = Database::new(open(folder.path()));
+        let (started, has_started) = mpsc::channel();
+        let (release, held) = mpsc::channel::<()>();
+        let stuck = database.run(move |core| {
+            create(core);
+            started.send(()).unwrap();
+            held.recv().unwrap();
+            Ok(())
+        });
+        has_started.recv().unwrap();
+
+        assert!(!database.close(SHORT));
+        // It has given up, so a second request does not wait again.
+        assert!(database.close(LONG));
+
+        release.send(()).unwrap();
+        assert!(tauri::async_runtime::block_on(stuck).is_ok());
+        let read = database.run(|core| {
+            let list = core.notes(NoteState::Live);
+            list.map(|list| list.notes.len())
+                .map_err(|error| refused(CommandError::Store(error)))
+        });
+        assert_eq!(tauri::async_runtime::block_on(read).ok(), Some(1));
+    }
+
+    #[test]
+    fn at_the_limit_closing_does_not_wait_for_work_that_has_not_begun() {
+        let folder = tempfile::tempdir().unwrap();
+        let database = Database::new(open(folder.path()));
+        // What every accepted command holds.
+        let _waiting = Arc::clone(&database.core);
+
+        assert!(database.close(SHORT));
+
+        let refused = tauri::async_runtime::block_on(accept_create(&database));
+        assert_eq!(refused.err().unwrap().code, "app.closing");
     }
 
     #[test]
