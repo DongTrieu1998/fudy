@@ -1,0 +1,27 @@
+:root {
+  --paper-cream: #f2e4b7;
+  --paper-peach: #f2d5ce;
+  --paper-sage: #d5e5d5;
+  --paper-powder: #d4e2f0;
+  --paper-ivory: #eae7df;
+  --paper-ink: #222222;
+  --paper-muted: #555555;
+
+  --paper-light: #fffdf2;
+  --paper-shade: #5a3d10;
+  --paper-shadow: #101c22;
+  --paper-shadow-mid: 0.3;
+  --paper-shadow-far: 0.62;
+  --paper-curl-light: 0.42;
+  --paper-crease-light: 0.4;
+  --paper-crease-shade: #5a3d10;
+  --paper-grain: 0.03;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper-shadow: #000000;
+    --paper-shadow-mid: 0.45;
+    --paper-shadow-far: 0.85;
+  }
+}

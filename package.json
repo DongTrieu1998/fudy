@@ -16,9 +16,10 @@
     "format:check": "prettier --check .",
     "docs:check": "node scripts/check-docs.mjs",
     "lint": "eslint --max-warnings 0 .",
-    "typecheck": "npm run typecheck -w @fudy/desktop",
-    "test": "npm run test:scripts && npm run test:desktop",
+    "typecheck": "npm run typecheck --workspaces",
+    "test": "npm run test:scripts && npm run test:paper && npm run test:desktop",
     "test:scripts": "node --test scripts/*.test.mjs",
+    "test:paper": "npm test -w @fudy/paper",
     "test:desktop": "npm test -w @fudy/desktop",
     "verify:web": "npm run format:check && npm run docs:check && npm run lint && npm run typecheck && npm test",
     "verify:rust": "cargo fmt --all --check && cargo clippy --workspace --all-targets --locked -- -D warnings && cargo test --workspace --locked",
@@ -36,6 +37,7 @@
     "typescript-eslint": "^8.79.0"
   },
   "workspaces": [
-    "apps/*"
+    "apps/*",
+    "packages/*"
   ]
 }

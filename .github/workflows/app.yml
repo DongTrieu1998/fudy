@@ -8,6 +8,7 @@ on:
       - clippy.toml
       - crates/**
       - apps/desktop/**
+      - packages/**
       - package.json
       - package-lock.json
       - scripts/check-installer.mjs

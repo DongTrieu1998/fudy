@@ -63,12 +63,12 @@ Màu nhấn trên giấy luôn dùng mã của chế độ sáng, và **chỉ d�
 
 ## Chất giấy
 
-Hình tờ giấy vẽ bằng vector theo kích thước thật của note, nên không vỡ khi phóng to. Hàm tham chiếu là `drawPaper` trong bản mẫu.
+Hình tờ giấy vẽ bằng vector theo kích thước thật của note, nên không vỡ khi phóng to. Code ở `packages/paper`, xem thử bằng `npm run demo -w @fudy/paper`.
 
 - **Dáng:** góc vuông sắc, không bo tròn. Mép trên phẳng như đã dán. Góc dưới bên phải cong lên khoảng 9 px, giảm dần với note thấp hơn 130 px.
-- **Ánh sáng:** từ trên bên trái. Chỗ giấy bắt đầu uốn hơi tối, đầu góc cong hứng sáng nhẹ. Không có vệt bóng.
+- **Ánh sáng:** từ trên bên trái. Chỗ giấy bắt đầu uốn hơi tối, đầu góc cong hứng sáng nhẹ. Không có vệt bóng. Nhấc góc cao hơn mức nằm yên thì chỗ uốn không tối thêm, để chữ phụ giữ được 4,5:1.
 - **Bóng đổ:** hai lớp. Lớp mảnh sát mép giấy, và lớp mềm sâu dần về phía góc cong. Mép trên gần như không có bóng. Trên nền tối dùng bóng đen và đậm hơn.
-- **Vân giấy:** hạt mịn và sợi ngắn, cả lớp phủ ở mức 3%. Chỉ nhìn gần mới thấy.
+- **Vân giấy:** hạt mịn và sợi ngắn, cả lớp phủ ở mức 3%. Chỉ nhìn gần mới thấy. Ảnh hạt giấy 840 px cho ô 420 px, xuất từ bộ sinh trong bản mẫu; đây là phần duy nhất của tờ giấy không phải vector.
 - **Nếp nhăn:** một nếp rất mờ mỗi tờ, vị trí suy ra từ mã note nên ổn định và không tờ nào giống hệt tờ nào.
 
 **Độ nhấc góc**

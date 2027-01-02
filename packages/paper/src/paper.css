@@ -1,0 +1,127 @@
+.paper {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  z-index: -1;
+}
+
+.paper[data-color='cream'] .paper-sheet {
+  fill: var(--paper-cream);
+}
+
+.paper[data-color='peach'] .paper-sheet {
+  fill: var(--paper-peach);
+}
+
+.paper[data-color='sage'] .paper-sheet {
+  fill: var(--paper-sage);
+}
+
+.paper[data-color='powder'] .paper-sheet {
+  fill: var(--paper-powder);
+}
+
+.paper[data-color='ivory'] .paper-sheet {
+  fill: var(--paper-ivory);
+}
+
+.paper-edge {
+  fill: none;
+  stroke: var(--paper-shade);
+  stroke-opacity: 0.17;
+  stroke-width: 0.7;
+}
+
+.paper-shadow-near {
+  stop-color: var(--paper-shadow);
+  stop-opacity: 0.1;
+}
+
+.paper-shadow-mid {
+  stop-color: var(--paper-shadow);
+  stop-opacity: var(--paper-shadow-mid);
+}
+
+.paper-shadow-far {
+  stop-color: var(--paper-shadow);
+  stop-opacity: var(--paper-shadow-far);
+}
+
+.paper-contact {
+  fill: var(--paper-shadow);
+  fill-opacity: 0.26;
+}
+
+.paper-top-light {
+  stop-color: var(--paper-light);
+  stop-opacity: 0.16;
+}
+
+.paper-top-mid {
+  stop-color: var(--paper-light);
+  stop-opacity: 0;
+}
+
+.paper-top-shade {
+  stop-color: var(--paper-shade);
+  stop-opacity: 0.045;
+}
+
+.paper-curl-shade-clear {
+  stop-color: var(--paper-shade);
+  stop-opacity: 0;
+}
+
+.paper-curl-shade {
+  stop-color: var(--paper-shade);
+}
+
+.paper-curl-light-clear {
+  stop-color: var(--paper-light);
+  stop-opacity: 0;
+}
+
+.paper-curl-light {
+  stop-color: var(--paper-light);
+  stop-opacity: var(--paper-curl-light);
+}
+
+.paper-crease {
+  fill: none;
+  stroke-width: 1.3;
+}
+
+.paper-crease-shade {
+  stroke-opacity: 0.17;
+}
+
+.paper-crease-light {
+  stroke-opacity: var(--paper-crease-light);
+}
+
+.paper-crease-light-clear {
+  stop-color: #ffffff;
+  stop-opacity: 0;
+}
+
+.paper-crease-light-peak {
+  stop-color: #ffffff;
+  stop-opacity: 1;
+}
+
+.paper-crease-shade-clear {
+  stop-color: var(--paper-crease-shade);
+  stop-opacity: 0;
+}
+
+.paper-crease-shade-peak {
+  stop-color: var(--paper-crease-shade);
+  stop-opacity: 1;
+}
+
+.paper-grain {
+  opacity: var(--paper-grain);
+}

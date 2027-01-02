@@ -1,0 +1,170 @@
+:root {
+  color-scheme: light dark;
+  --desk: #c8d6dc;
+  --desk-ink: #20262a;
+  --desk-muted: #525f66;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --desk: #172227;
+    --desk-ink: #eceff0;
+    --desk-muted: #9aa7ad;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+}
+
+body {
+  background: var(--desk);
+  color: var(--desk-ink);
+  font-family:
+    'Be Vietnam Pro',
+    system-ui,
+    -apple-system,
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.demo-page {
+  padding: 32px 36px 96px;
+  display: flex;
+  flex-direction: column;
+  gap: 44px;
+}
+
+.demo-header {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.demo-header h1 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.demo-header p {
+  margin: 0;
+  font-size: 14px;
+  color: var(--desk-muted);
+}
+
+.demo-section {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.demo-section h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--desk-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.demo-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 32px;
+}
+
+.demo-note {
+  position: relative;
+  isolation: isolate;
+  color-scheme: light;
+  color: var(--paper-ink);
+  display: flex;
+  flex-direction: column;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+
+.demo-note[data-dragging='true'] {
+  cursor: grabbing;
+  z-index: 20;
+}
+
+.demo-note-inner {
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  height: 100%;
+}
+
+.demo-note-collapsed .demo-note-inner {
+  padding: 0 16px;
+  justify-content: center;
+}
+
+.demo-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--paper-ink);
+}
+
+.demo-body {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.55;
+  color: var(--paper-ink);
+  white-space: pre-line;
+}
+
+.demo-muted {
+  margin: auto 0 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--paper-muted);
+}
+
+.demo-textarea {
+  width: 100%;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  resize: none;
+  overflow: hidden;
+  font:
+    14.5px / 1.55 'Be Vietnam Pro',
+    system-ui,
+    -apple-system,
+    sans-serif;
+  color: var(--paper-ink);
+  outline: none;
+  cursor: text;
+  user-select: text;
+}
+
+.demo-textarea::placeholder {
+  color: var(--paper-muted);
+}
+
+.demo-resizable-inner {
+  resize: both;
+  overflow: auto;
+  min-width: 180px;
+  min-height: 96px;
+  width: 260px;
+  height: 180px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
