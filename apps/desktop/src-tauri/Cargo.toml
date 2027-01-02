@@ -8,9 +8,13 @@ publish.workspace = true
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
+[features]
+layer-test = ["fudy-platform/testing"]
+
 [dependencies]
 dirs = "7"
 fudy-core = { path = "../../../crates/fudy-core" }
+fudy-platform = { path = "../../../crates/fudy-platform" }
 fudy-store = { path = "../../../crates/fudy-store" }
 # Not `gtk3`: on Linux it waits for the GTK loop that Tauri is already holding, and hangs.
 rfd = { version = "0.18", default-features = false, features = ["xdg-portal"] }

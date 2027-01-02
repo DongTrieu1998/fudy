@@ -937,6 +937,7 @@ version = "0.0.0"
 dependencies = [
  "dirs",
  "fudy-core",
+ "fudy-platform",
  "fudy-store",
  "rfd",
  "serde",
@@ -949,6 +950,15 @@ dependencies = [
  "time",
  "ts-rs",
  "uuid",
+]
+
+[[package]]
+name = "fudy-platform"
+version = "0.0.0"
+dependencies = [
+ "thiserror 2.0.28",
+ "webview2-com",
+ "windows",
 ]
 
 [[package]]

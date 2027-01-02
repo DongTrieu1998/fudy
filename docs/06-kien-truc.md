@@ -75,6 +75,16 @@ Trong sơ đồ tổng thể, mũi tên từ `fudy-core` là hướng gọi lúc
 - **`fudy-mcp`:** tiến trình nhỏ do ứng dụng AI khởi chạy, không đọc database.
 - **Cách dựng note:** mỗi màn hình có tối đa hai lớp phủ trong suốt, một cho note ghim, một cho note bỏ ghim, xem [ADR 0009](adr/0009-cach-dung-cua-so-note.md). Giao diện note là một component React nhận mã note, không phụ thuộc vào lớp đang chứa nó, để còn đường lùi.
 
+### Lớp phủ note
+
+Code ở `apps/desktop/src-tauri/src/layers.rs` (cửa sổ, dựng lại), `crates/fudy-platform/src/overlay/` (bấm xuyên) và `apps/desktop/src/features/layer/` (trang).
+
+- **Vùng nhận chuột:** trang gửi đường viền các tờ giấy, không tính bóng. Con trỏ ở ngoài giấy thì cả cửa sổ để chuột đi xuyên xuống ứng dụng bên dưới.
+- **Biết con trỏ ở đâu:** Fudy nghe mọi chuyển động chuột của hệ điều hành trước khi cửa sổ nhận được. Điều khiển từ xa và công cụ tự động có thể cho con trỏ nhảy mà không tạo chuyển động nào, nên khi có note trên màn hình, Fudy còn tự xem vị trí con trỏ mỗi 50 ms. Bấm trong khoảng 50 ms ngay sau cú nhảy thì Windows có thể bỏ cú bấm đó.
+- **Không lấy bàn phím:** lớp phủ hiện ra mà không thành cửa sổ đang dùng, không có trên thanh tác vụ và trong Alt+Tab.
+- **Tự dựng lại:** lớp hỏng (trang lỗi, tiến trình web chết, cửa sổ bị đóng, quá 20 giây chưa vẽ xong) lập tức cho chuột đi xuyên rồi được dựng lại. Hỏng liên tiếp thì chờ 0, 1, 5, 30 rồi 60 giây, không bỏ cuộc.
+- **Thử trên cửa sổ thật:** `npm run app -- build --no-bundle --features layer-test` tạo bản thử. Chạy `fudy-desktop.exe --layer-test <thư mục>` thì nó tự rê chuột, bấm, nhấn Win+D khoảng một phút rồi ghi `layer-test.json`; `--sample-notes 10` chỉ hiện note giả để thử tay. Bản phát hành không có các tham số này. CI chạy bài thử ở 100%, 150% và 175%.
+
 ## Lệnh và sự kiện
 
 Mọi thay đổi là một **lệnh** gửi vào `fudy-core`; mọi kết quả được phát lại dưới dạng **sự kiện**.

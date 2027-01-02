@@ -1,0 +1,12 @@
+{
+  "identifier": "layers",
+  "description": "Note layer windows only manage their own notes, outlines, and readiness.",
+  "windows": ["layer-*"],
+  "permissions": [
+    "allow-layer-notes",
+    "allow-set-layer-papers",
+    "allow-press-layer",
+    "allow-layer-ready",
+    "allow-layer-failed"
+  ]
+}

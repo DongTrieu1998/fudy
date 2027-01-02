@@ -5,6 +5,9 @@ mod about;
 #[cfg(test)]
 mod bindings;
 mod data;
+#[cfg(feature = "layer-test")]
+mod layer_test;
+mod layers;
 mod logs;
 mod notes;
 mod startup;
@@ -14,6 +17,7 @@ mod tray;
 use tauri::{AppHandle, Context, Manager, RunEvent, Runtime};
 
 use crate::data::OpenError;
+use crate::layers::Layers;
 use crate::notes::Database;
 
 fn context<R: Runtime>() -> Context<R> {
@@ -38,7 +42,69 @@ fn open_data(app: &AppHandle) {
     }
 }
 
+#[cfg(feature = "layer-test")]
+fn run_layer_test_mode(mode: layer_test::Mode) -> ! {
+    if let layer_test::Mode::Backdrop = mode {
+        std::process::exit(layer_test::run_backdrop());
+    }
+    let builder = tauri::Builder::default()
+        .manage(Layers::new())
+        .invoke_handler(tauri::generate_handler![
+            layers::layer_notes,
+            layers::set_layer_papers,
+            layers::press_layer,
+            layers::layer_ready,
+            layers::layer_failed,
+        ]);
+    let app = match builder.build(context()) {
+        Ok(app) => app,
+        Err(error) => {
+            layer_test::report_stderr(&format!("layer_test.app: {error}"));
+            std::process::exit(1);
+        }
+    };
+    let mut mode = Some(mode);
+    app.run(move |app, event| match event {
+        RunEvent::Ready => {
+            if let Some(current) = mode.take() {
+                let started = match current {
+                    layer_test::Mode::Run(dir) => layer_test::start_test(app, dir),
+                    layer_test::Mode::SampleNotes(count) => {
+                        layer_test::start_sample_notes(app, count)
+                    }
+                    layer_test::Mode::Backdrop => Ok(()),
+                };
+                if let Err(error) = started {
+                    layer_test::report_stderr(&format!("layer_test.start: {error}"));
+                    app.state::<Layers>().begin_exit();
+                    app.exit(1);
+                }
+            }
+        }
+        // As in the real app: losing the last layer is not quitting.
+        RunEvent::ExitRequested {
+            code: None, api, ..
+        } => api.prevent_exit(),
+        RunEvent::ExitRequested { code: Some(_), .. } | RunEvent::Exit => {
+            app.state::<Layers>().begin_exit()
+        }
+        _ => {}
+    });
+    std::process::exit(0);
+}
+
 fn main() {
+    #[cfg(feature = "layer-test")]
+    if let Some(parsed) = layer_test::parse_args(std::env::args().skip(1)) {
+        match parsed {
+            Ok(mode) => run_layer_test_mode(mode),
+            Err(error) => {
+                layer_test::report_stderr(&format!("layer_test.args: {error}"));
+                std::process::exit(1);
+            }
+        }
+    }
+
     startup::watch_panics();
     let builder = tauri::Builder::default()
         // Must stay the first plugin: a second process has to exit before anything else runs.
@@ -46,6 +112,7 @@ fn main() {
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             about::show(app)
         }))
+        .manage(Layers::new())
         .invoke_handler(tauri::generate_handler![
             notes::list_notes,
             notes::create_note,
@@ -55,6 +122,11 @@ fn main() {
             notes::put_up_note,
             notes::trash_note,
             notes::restore_note,
+            layers::layer_notes,
+            layers::set_layer_papers,
+            layers::press_layer,
+            layers::layer_ready,
+            layers::layer_failed,
         ]);
     let app = match builder.build(context()) {
         Ok(app) => app,
@@ -75,6 +147,9 @@ fn main() {
         RunEvent::ExitRequested {
             code: None, api, ..
         } => api.prevent_exit(),
+        RunEvent::ExitRequested { code: Some(_), .. } | RunEvent::Exit => {
+            app.state::<Layers>().begin_exit()
+        }
         _ => {}
     });
 }
@@ -116,7 +191,11 @@ mod tests {
         );
 
         let app = mock_builder()
-            .invoke_handler(tauri::generate_handler![crate::notes::list_notes])
+            .manage(crate::layers::Layers::new())
+            .invoke_handler(tauri::generate_handler![
+                crate::notes::list_notes,
+                crate::layers::layer_notes,
+            ])
             .build(super::context())
             .unwrap();
         // On Windows, even a mock window creates this folder. By default it is the one of the
@@ -129,6 +208,42 @@ mod tests {
         // The one thing it may do, to prove that the check is reached.
         assert_eq!(invoke(&about, "plugin:app|version"), Ok(()));
         let refused = invoke(&about, "list_notes").unwrap_err();
+        assert!(refused.contains("not allowed"), "{refused}");
+        let refused_layer = invoke(&about, "layer_notes").unwrap_err();
+        assert!(refused_layer.contains("not allowed"), "{refused_layer}");
+    }
+
+    #[test]
+    fn a_layer_window_only_calls_layer_commands() {
+        let capability: serde_json::Value =
+            serde_json::from_str(include_str!("../capabilities/layers.json")).unwrap();
+        assert_eq!(capability["windows"], serde_json::json!(["layer-*"]));
+        assert_eq!(
+            capability["permissions"],
+            serde_json::json!([
+                "allow-layer-notes",
+                "allow-set-layer-papers",
+                "allow-press-layer",
+                "allow-layer-ready",
+                "allow-layer-failed"
+            ])
+        );
+
+        let app = mock_builder()
+            .manage(crate::layers::Layers::new())
+            .invoke_handler(tauri::generate_handler![
+                crate::notes::list_notes,
+                crate::layers::layer_notes,
+            ])
+            .build(super::context())
+            .unwrap();
+        let data = tempfile::tempdir().unwrap();
+        let layer = WebviewWindowBuilder::new(&app, "layer-0-pinned", Default::default())
+            .data_directory(data.path().join("webview"))
+            .build()
+            .unwrap();
+        assert_eq!(invoke(&layer, "layer_notes"), Ok(()));
+        let refused = invoke(&layer, "list_notes").unwrap_err();
         assert!(refused.contains("not allowed"), "{refused}");
     }
 

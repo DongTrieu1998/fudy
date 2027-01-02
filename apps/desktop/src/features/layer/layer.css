@@ -1,0 +1,34 @@
+.layer-stage {
+  position: fixed;
+  inset: 0;
+  background: transparent;
+}
+
+.layer-paper {
+  position: absolute;
+  background: var(--paper-cream);
+  color: var(--paper-ink);
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.14),
+    4px 8px 16px rgb(0 0 0 / 0.18);
+}
+
+.layer-paper[data-color='cream'] {
+  background: var(--paper-cream);
+}
+
+.layer-paper[data-color='peach'] {
+  background: var(--paper-peach);
+}
+
+.layer-paper[data-color='sage'] {
+  background: var(--paper-sage);
+}
+
+.layer-paper[data-color='powder'] {
+  background: var(--paper-powder);
+}
+
+.layer-paper[data-color='ivory'] {
+  background: var(--paper-ivory);
+}

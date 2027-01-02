@@ -11,6 +11,7 @@ on:
       - package.json
       - package-lock.json
       - scripts/check-installer.mjs
+      - scripts/set-display-scale.ps1
       - .github/workflows/app.yml
 
 permissions:
@@ -42,6 +43,37 @@ jobs:
           restore-keys: app-${{ runner.os }}-
       - run: npm ci --ignore-scripts
       - run: npm run verify:rust
+      # Real windows, mouse and keyboard. Needs WebView2, and the next build replaces its program.
+      - run: npm run app -- build --no-bundle --features layer-test -- --locked
+      - name: Test the note layers
+        run: |
+          (New-Object -ComObject Shell.Application).MinimizeAll()
+          $failed = @()
+          # The highest scale that the runner offers is 175%.
+          foreach ($scale in 150, 175, 100) {
+            ./scripts/set-display-scale.ps1 -Percent $scale
+            $app = Start-Process target/release/fudy-desktop.exe -ArgumentList "--layer-test layers/$scale" -PassThru
+            $null = $app.Handle # Without this, ExitCode stays empty.
+            if (-not $app.WaitForExit(180000)) { $app.Kill($true); $failed += "$scale% (timed out)" }
+            elseif ($app.ExitCode -ne 0) { $failed += "$scale%" }
+            (Get-Content "layers/$scale/layer-test.json" -Raw | ConvertFrom-Json).points |
+              Where-Object { -not $_.passed } |
+              ForEach-Object { Write-Host "$scale%: $($_.name): expected $($_.expected | ConvertTo-Json -Compress), got $($_.actual | ConvertTo-Json -Compress)" }
+          }
+          Copy-Item "$env:APPDATA/Fudy/logs" layers/logs -Recurse -ErrorAction SilentlyContinue
+          if ($failed) { throw "The layer test failed at $($failed -join ', ')" }
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: layer-test
+          path: layers
+          retention-days: 7
+      # The installer check refuses to run where Fudy has left anything.
+      - name: Remove what the layer test left
+        run: |
+          foreach ($folder in "$env:APPDATA/Fudy", "$env:APPDATA/app.fudy.desktop", "$env:LOCALAPPDATA/app.fudy.desktop") {
+            if (Test-Path $folder) { Remove-Item -Recurse -Force $folder }
+          }
       # A cached target folder may still hold the installer of an earlier version.
       - run: Remove-Item -Recurse -Force target/release/bundle -ErrorAction SilentlyContinue; exit 0
       - run: npm run app -- build -- --locked

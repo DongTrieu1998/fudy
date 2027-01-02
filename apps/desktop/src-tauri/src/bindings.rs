@@ -8,6 +8,7 @@ use fudy_core::{
 };
 use ts_rs::{Config, TS};
 
+use crate::layers::LayerNote;
 use crate::notes::CommandFailure;
 
 const PATH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../src/api/bindings.ts");
@@ -38,6 +39,7 @@ fn generate() -> String {
         declare::<NoteLayout>(&config),
         declare::<NoteList>(&config),
         declare::<CommandFailure>(&config),
+        declare::<LayerNote>(&config),
     ];
     format!("{HEADER}{}", types.concat())
 }

@@ -8,6 +8,11 @@ const COMMANDS: &[&str] = &[
     "put_up_note",
     "trash_note",
     "restore_note",
+    "layer_notes",
+    "set_layer_papers",
+    "press_layer",
+    "layer_ready",
+    "layer_failed",
 ];
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {

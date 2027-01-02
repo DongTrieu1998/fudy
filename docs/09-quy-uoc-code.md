@@ -185,7 +185,7 @@ Chạy sau khi test tự động đã xanh, cho mọi thay đổi người dùng
 - **Bàn phím:** đi hết chức năng mà không dùng chuột, giữ phím, phím tắt khi đang soạn, bộ gõ tiếng Việt.
 - **Dữ liệu biên:** rỗng, rất dài, nhiều dòng, emoji, tiếng Việt có dấu, dán từ web.
 - **Gián đoạn:** tắt đột ngột, mở hai lần, mất mạng, máy ngủ, đổi giờ, rút màn hình.
-- **Màn hình:** tỉ lệ 100%, 150%, 200%, sáng và tối, giảm chuyển động.
+- **Màn hình:** tỉ lệ 100%, 150%, 175%, sáng và tối, giảm chuyển động.
 - **Số lượng:** không có note nào, một note, rất nhiều note.
 
 **Kết quả ghi vào pull request:** đã thử gì, lỗi tìm được kèm các bước tái hiện và ảnh, phần nào không thử được và vì sao.

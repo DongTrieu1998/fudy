@@ -80,3 +80,5 @@ field: string | null,
  * The note as it is now, after a conflict.
  */
 current: PlacedNote | null, };
+
+export type LayerNote = { id: string, x: number, y: number, width: number, height: number, color: PaperColor, pinned: boolean, };

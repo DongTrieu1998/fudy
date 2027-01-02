@@ -51,7 +51,8 @@ Phiên bản ổn định mới nhất vào ngày 29/12/2026, dùng làm mốc k
 | Build giao diện    | Vite                                   | 8.4         | P0       |
 | Database           | SQLite qua `rusqlite`, biên dịch kèm   | 0.44        | P1       |
 | Kiểu TypeScript    | `ts-rs`, sinh từ Rust, chỉ khi test    | 12.0        | P1       |
-| API Windows        | crate `windows`                        | 0.101       | P0       |
+| API Windows        | crate `windows`, cùng bản Tauri dùng   | 0.62        | P0       |
+| Sự kiện WebView2   | `webview2-com`, cùng bản Tauri dùng    | 0.39        | P1       |
 | Phím tắt           | `tauri-plugin-global-shortcut`         | 2.4         | P0       |
 | Một phiên chạy     | `tauri-plugin-single-instance`         | 2.5         | P1       |
 | Cập nhật           | `tauri-plugin-updater`                 | 2.14        | P1       |
