@@ -36,6 +36,15 @@ impl<S: NoteStore, E: Environment> Core<S, E> {
         self.store.list(state)
     }
 
+    /// The color for the next new note: the one after the newest note's, so that notes in a row
+    /// differ. The newest counts in any state: trashing it must not bring its color back.
+    pub fn next_color(&self) -> Result<PaperColor, S::Error> {
+        Ok(self
+            .store
+            .newest_color()?
+            .map_or(PaperColor::Cream, PaperColor::next))
+    }
+
     /// Carries out one command. The caller sends the event to the windows.
     pub fn execute(
         &mut self,

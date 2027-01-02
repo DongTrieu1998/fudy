@@ -6,29 +6,33 @@
 
 .layer-paper {
   position: absolute;
-  background: var(--paper-cream);
+  /* Keeps the paper, which is drawn at `z-index: -1`, behind the text and above other notes. */
+  isolation: isolate;
   color: var(--paper-ink);
-  box-shadow:
-    0 1px 2px rgb(0 0 0 / 0.14),
-    4px 8px 16px rgb(0 0 0 / 0.18);
 }
 
-.layer-paper[data-color='cream'] {
-  background: var(--paper-cream);
+.layer-text {
+  display: block;
+  width: 100%;
+  padding: 16px;
+  border: 0;
+  /* The caret shows where typing goes; a ring would cut across the paper. */
+  outline: none;
+  background: transparent;
+  color: var(--paper-ink);
+  font: inherit;
+  font-size: 14.5px;
+  line-height: 1.55;
+  resize: none;
 }
 
-.layer-paper[data-color='peach'] {
-  background: var(--paper-peach);
+.layer-paper[data-height='auto'] .layer-text {
+  min-height: 96px;
+  overflow: hidden;
+  field-sizing: content;
 }
 
-.layer-paper[data-color='sage'] {
-  background: var(--paper-sage);
-}
-
-.layer-paper[data-color='powder'] {
-  background: var(--paper-powder);
-}
-
-.layer-paper[data-color='ivory'] {
-  background: var(--paper-ivory);
+.layer-paper[data-height='fixed'] .layer-text {
+  height: 100%;
+  overflow: auto;
 }

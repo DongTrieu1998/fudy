@@ -2,7 +2,7 @@
 
 use fudy_core::{
     Actor, Change, Height, Layout, LogEntry, Note, NoteId, NoteList, NoteState, NoteStore,
-    PlacedNote, Position, Size,
+    PaperColor, PlacedNote, Position, Size,
 };
 use rusqlite::{Connection, OptionalExtension, Row, TransactionBehavior, named_params, params};
 use serde::Serialize;
@@ -44,6 +44,19 @@ impl NoteStore for Store {
             }
         }
         Ok(list)
+    }
+
+    fn newest_color(&self) -> Result<Option<PaperColor>, StoreError> {
+        let color: Option<String> = self
+            .connection
+            .query_row(
+                "SELECT color FROM notes ORDER BY row_id DESC LIMIT 1",
+                [],
+                |row| row.get(0),
+            )
+            .optional()?;
+        // A color that cannot be read is no color: it must not stop a new note.
+        Ok(color.and_then(|text| parse(text, "color").ok()))
     }
 
     fn save(&mut self, change: &Change, entry: &LogEntry) -> Result<(), StoreError> {
@@ -623,6 +636,66 @@ mod tests {
         let list = core(&path).notes(NoteState::Live).unwrap();
         assert_eq!(list.notes, [good]);
         assert_eq!(list.unreadable, 4);
+    }
+
+    /// A note made by hand, so that it is the newest row whatever the clock says.
+    fn insert_note_row(path: &Path, id: &str, color: &str, state: &str) {
+        sql(
+            path,
+            &format!(
+                "INSERT INTO notes (id, title, body, color, state, is_private, rev, created_at,
+                     updated_at, trashed_at)
+                 VALUES ('{id}', '', '', '{color}', '{state}', 0, 1, 0, 0,
+                     iif('{state}' = 'trashed', 0, NULL))"
+            ),
+        );
+    }
+
+    #[test]
+    fn the_newest_color_is_the_one_of_the_last_note_in_any_state() {
+        // F-NOTE-05/A2
+        let (_folder, path) = database();
+        assert_eq!(core(&path).next_color().unwrap(), PaperColor::Cream);
+        assert_eq!(Store::open(&path).unwrap().newest_color().unwrap(), None);
+
+        create(&path);
+        let newest = || Store::open(&path).unwrap().newest_color().unwrap();
+        assert_eq!(newest(), Some(PaperColor::Powder));
+
+        // An id that sorts first, and still the newest row.
+        insert_note_row(
+            &path,
+            "00000000-0000-7000-8000-000000000000",
+            "sage",
+            "live",
+        );
+        assert_eq!(newest(), Some(PaperColor::Sage));
+        assert_eq!(core(&path).next_color().unwrap(), PaperColor::Powder);
+
+        insert_note_row(
+            &path,
+            "00000000-0000-7000-8000-000000000001",
+            "peach",
+            "trashed",
+        );
+        assert_eq!(newest(), Some(PaperColor::Peach));
+        assert_eq!(core(&path).next_color().unwrap(), PaperColor::Sage);
+    }
+
+    #[test]
+    fn a_color_that_cannot_be_read_gives_no_newest_color() {
+        let (_folder, path) = database();
+        // Opening makes the tables.
+        drop(Store::open(&path).unwrap());
+        insert_note_row(
+            &path,
+            "00000000-0000-7000-8000-000000000000",
+            "bí mật",
+            "live",
+        );
+        let store = Store::open(&path).unwrap();
+        assert_eq!(store.newest_color().unwrap(), None);
+        assert_eq!(core(&path).next_color().unwrap(), PaperColor::Cream);
     }
 
     #[test]

@@ -69,6 +69,36 @@ jobs:
           name: layer-test
           path: layers
           retention-days: 7
+      - name: Test the first real notes
+        run: |
+          (New-Object -ComObject Shell.Application).MinimizeAll()
+          $failed = @()
+          foreach ($scale in 150, 100) {
+            ./scripts/set-display-scale.ps1 -Percent $scale
+            foreach ($phase in "create", "reopen") {
+              $app = Start-Process target/release/fudy-desktop.exe -ArgumentList "--note-test notes/$scale" -PassThru
+              $null = $app.Handle # Without this, ExitCode stays empty.
+              if (-not $app.WaitForExit(120000)) { $app.Kill($true); $failed += "$scale% $phase (timed out)" }
+              elseif ($app.ExitCode -ne 0) { $failed += "$scale% $phase" }
+              $reportPath = "notes/$scale/note-test-$phase.json"
+              if (Test-Path $reportPath) {
+                $report = Get-Content $reportPath -Raw | ConvertFrom-Json
+                $report.points |
+                  Where-Object { $_.criterion -in @("F-SYS-01/A3", "F-NOTE-01/A1", "NFR-01") -and $_.name -notlike "typing*" } |
+                  ForEach-Object { Write-Host "$scale% ${phase}: $($_.name) = $($_.actual | ConvertTo-Json -Compress)" }
+                $report.points |
+                  Where-Object { -not $_.passed } |
+                  ForEach-Object { Write-Host "$scale% ${phase}: $($_.name): expected $($_.expected | ConvertTo-Json -Compress), got $($_.actual | ConvertTo-Json -Compress)" }
+              }
+            }
+          }
+          if ($failed) { throw "The note test failed at $($failed -join ', ')" }
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: note-test
+          path: notes/**/*.json
+          retention-days: 7
       # The installer check refuses to run where Fudy has left anything.
       - name: Remove what the layer test left
         run: |

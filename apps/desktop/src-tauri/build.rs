@@ -13,6 +13,7 @@ const COMMANDS: &[&str] = &[
     "press_layer",
     "layer_ready",
     "layer_failed",
+    "focus_layer",
 ];
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {

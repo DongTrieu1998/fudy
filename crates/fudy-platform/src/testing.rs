@@ -1,6 +1,7 @@
 //! Synthetic input, window observation, DevTools crash, and native backdrop helpers for
 //! the automated layer test on real Windows windows.
 
+use std::collections::HashSet;
 use std::ffi::c_void;
 use std::io::{self, BufRead, Write};
 use std::sync::OnceLock;
@@ -8,26 +9,34 @@ use std::time::Duration;
 
 use webview2_com::CallDevToolsProtocolMethodCompletedHandler;
 use webview2_com::Microsoft::Web::WebView2::Win32::{ICoreWebView2, ICoreWebView2Controller};
-use windows::Win32::Foundation::{COLORREF, FILETIME, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
+use windows::Win32::Foundation::{
+    COLORREF, CloseHandle, FILETIME, HANDLE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM,
+};
 use windows::Win32::Graphics::Gdi::{CLR_INVALID, CreateSolidBrush, GetDC, GetPixel, ReleaseDC};
+use windows::Win32::System::Diagnostics::ToolHelp::{
+    CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS,
+};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
-use windows::Win32::System::Threading::{GetCurrentProcess, GetProcessTimes};
+use windows::Win32::System::Threading::{
+    GetCurrentProcess, GetCurrentProcessId, GetProcessTimes, OpenProcess,
+    PROCESS_QUERY_LIMITED_INFORMATION,
+};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBD_EVENT_FLAGS, KEYBDINPUT, KEYEVENTF_KEYUP,
     MOUSE_EVENT_FLAGS, MOUSEEVENTF_ABSOLUTE, MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP,
     MOUSEEVENTF_MOVE, MOUSEEVENTF_VIRTUALDESK, MOUSEINPUT, SendInput, SetFocus, VIRTUAL_KEY, VK_D,
-    VK_LWIN,
+    VK_LMENU, VK_LWIN, VK_SPACE,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DispatchMessageW, FindWindowW, GW_HWNDNEXT, GWL_EXSTYLE,
-    GetCursorPos, GetForegroundWindow, GetMessageW, GetSystemMetrics, GetTopWindow, GetWindow,
-    GetWindowLongW, HWND_BOTTOM, HWND_NOTOPMOST, HWND_TOP, HWND_TOPMOST, IsIconic, IsWindowVisible,
-    MSG, PostMessageW, PostQuitMessage, RegisterClassW, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN,
-    SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN, SPI_GETWORKAREA, SW_SHOW, SWP_NOACTIVATE, SWP_NOMOVE,
-    SWP_NOSIZE, SWP_NOZORDER, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SetCursorPos,
-    SetForegroundWindow, SetWindowPos, ShowWindow, SystemParametersInfoW, TranslateMessage,
-    WINDOW_EX_STYLE, WM_APP, WM_DESTROY, WM_KEYDOWN, WM_LBUTTONDOWN, WNDCLASSW, WS_EX_APPWINDOW,
-    WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT, WS_POPUP, WS_VISIBLE,
+    GetClassNameW, GetCursorPos, GetForegroundWindow, GetMessageW, GetSystemMetrics, GetTopWindow,
+    GetWindow, GetWindowLongW, HWND_BOTTOM, HWND_NOTOPMOST, HWND_TOP, HWND_TOPMOST, IsIconic,
+    IsWindowVisible, MSG, PostMessageW, PostQuitMessage, RegisterClassW, SM_CXVIRTUALSCREEN,
+    SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN, SPI_GETWORKAREA, SW_SHOW,
+    SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS,
+    SetCursorPos, SetForegroundWindow, SetWindowPos, ShowWindow, SystemParametersInfoW,
+    TranslateMessage, WINDOW_EX_STYLE, WM_APP, WM_DESTROY, WM_KEYDOWN, WM_LBUTTONDOWN, WNDCLASSW,
+    WS_EX_APPWINDOW, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT, WS_POPUP, WS_VISIBLE,
 };
 use windows::core::{PCWSTR, w};
 
@@ -144,6 +153,58 @@ pub fn press_win_d() -> Result<(), PlatformError> {
     Err(PlatformError::Os("SendInput was blocked".to_owned()))
 }
 
+/// Presses and releases the left Alt key so Windows lifts the `SetForegroundWindow` lock.
+/// In the real app, clicking the tray icon grants foreground permission; synthetic tests have no
+/// tray click and need a keyboard event right before focusing a layer.
+pub fn unlock_foreground() -> Result<(), PlatformError> {
+    press_key(VK_LMENU.0)
+}
+
+/// Presses and releases Alt+Space as one batch of input.
+pub fn press_alt_space() -> Result<(), PlatformError> {
+    let down = KEYBD_EVENT_FLAGS(0);
+    let batch = [
+        key_input(VK_LMENU, down),
+        key_input(VK_SPACE, down),
+        key_input(VK_SPACE, KEYEVENTF_KEYUP),
+        key_input(VK_LMENU, KEYEVENTF_KEYUP),
+    ];
+    if send_inputs(&batch).is_ok() {
+        return Ok(());
+    }
+    // Part of it may have gone through: never leave a key down.
+    let _ = send_inputs(&batch[2..]);
+    Err(PlatformError::Os("SendInput was blocked".to_owned()))
+}
+
+/// Whether any visible top-level window currently has the exact class name `class_name`.
+pub fn has_visible_window_class(class_name: &str) -> bool {
+    let target: Vec<u16> = class_name.encode_utf16().collect();
+    let mut buf = [0u16; 256];
+    let mut seen = 0usize;
+    // SAFETY: only walks the top-level window list.
+    let mut next = unsafe { GetTopWindow(None) }.ok();
+    // The limit guards against a list that changes during the walk.
+    while let Some(window) = next.filter(|_| seen < 10_000) {
+        seen += 1;
+        // SAFETY: reads visibility only; a stale handle returns false.
+        if unsafe { IsWindowVisible(window) }.as_bool() {
+            // SAFETY: `buf` is a valid mutable UTF-16 buffer.
+            let raw_len = unsafe { GetClassNameW(window, &mut buf) };
+            if let Ok(len) = usize::try_from(raw_len)
+                && len == target.len()
+                && len <= buf.len()
+                && buf[..len] == *target
+            {
+                return true;
+            }
+        }
+        // SAFETY: a stale handle only ends the walk.
+        next = unsafe { GetWindow(window, GW_HWNDNEXT) }.ok();
+    }
+    false
+}
+
 /// What the screen shows at a pixel, as red, green, blue.
 pub fn screen_pixel((x, y): (i32, i32)) -> Option<(u8, u8, u8)> {
     // SAFETY: the screen context is released right after its only use.
@@ -226,26 +287,86 @@ pub fn stack_places(windows: &[WindowHandle], other: &str) -> Result<Vec<usize>,
 
 /// Total CPU time (kernel + user) used by this process so far.
 pub fn process_cpu_time() -> Result<Duration, PlatformError> {
+    // SAFETY: `GetCurrentProcess` returns a pseudo-handle that does not need closing.
+    let ticks = handle_cpu_ticks(unsafe { GetCurrentProcess() })?;
+    // `FILETIME` counts 100-nanosecond intervals.
+    Ok(Duration::from_nanos(ticks.saturating_mul(100)))
+}
+
+/// Total CPU time (kernel + user) used by this process and all its descendants (such as WebView2
+/// child processes), excluding `exclude_pid` and its subtree.
+pub fn process_tree_cpu_time(exclude_pid: Option<u32>) -> Result<Duration, PlatformError> {
+    // SAFETY: takes a read-only process snapshot of the system.
+    let snapshot = unsafe { CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) }
+        .map_err(|e| PlatformError::Os(e.to_string()))?;
+
+    let mut pairs = Vec::new();
+    let mut entry = PROCESSENTRY32W {
+        dwSize: size_of::<PROCESSENTRY32W>() as u32,
+        ..Default::default()
+    };
+    // SAFETY: `snapshot` is a valid Toolhelp handle and `entry.dwSize` is initialized.
+    if unsafe { Process32FirstW(snapshot, &mut entry) }.is_ok() {
+        loop {
+            pairs.push((entry.th32ProcessID, entry.th32ParentProcessID));
+            // SAFETY: `snapshot` and `entry` remain valid for the next iteration.
+            if unsafe { Process32NextW(snapshot, &mut entry) }.is_err() {
+                break;
+            }
+        }
+    }
+    // SAFETY: closes the snapshot handle created above.
+    let _ = unsafe { CloseHandle(snapshot) };
+
+    // SAFETY: reads the current process identifier only.
+    let root = unsafe { GetCurrentProcessId() };
+    let mut tree = HashSet::from([root]);
+    let mut changed = true;
+    while changed {
+        changed = false;
+        for &(pid, parent) in &pairs {
+            if Some(pid) == exclude_pid {
+                continue;
+            }
+            if tree.contains(&parent) && tree.insert(pid) {
+                changed = true;
+            }
+        }
+    }
+
+    // SAFETY: `GetCurrentProcess` returns a pseudo-handle that does not need closing.
+    let mut total_100ns = handle_cpu_ticks(unsafe { GetCurrentProcess() })?;
+    for pid in tree {
+        if pid == root {
+            continue;
+        }
+        // SAFETY: opens a query-only handle to a descendant process.
+        let Ok(handle) = (unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) })
+        else {
+            // A short-lived WebView2 helper may have exited since the snapshot.
+            continue;
+        };
+        if let Ok(ticks) = handle_cpu_ticks(handle) {
+            total_100ns = total_100ns.saturating_add(ticks);
+        }
+        // SAFETY: closes the handle returned by `OpenProcess`.
+        let _ = unsafe { CloseHandle(handle) };
+    }
+    // `FILETIME` counts 100-nanosecond intervals.
+    Ok(Duration::from_nanos(total_100ns.saturating_mul(100)))
+}
+
+fn handle_cpu_ticks(handle: HANDLE) -> Result<u64, PlatformError> {
     let mut creation = FILETIME::default();
     let mut exit = FILETIME::default();
     let mut kernel = FILETIME::default();
     let mut user = FILETIME::default();
-    // SAFETY: `GetCurrentProcess` returns a pseudo-handle; all out-pointers are valid.
-    unsafe {
-        GetProcessTimes(
-            GetCurrentProcess(),
-            &mut creation,
-            &mut exit,
-            &mut kernel,
-            &mut user,
-        )
-    }
-    .map_err(|e| PlatformError::Os(e.to_string()))?;
+    // SAFETY: `handle` is a valid process handle and all out-pointers are valid.
+    unsafe { GetProcessTimes(handle, &mut creation, &mut exit, &mut kernel, &mut user) }
+        .map_err(|e| PlatformError::Os(e.to_string()))?;
     let to_ticks =
         |ft: FILETIME| (u64::from(ft.dwHighDateTime) << 32) | u64::from(ft.dwLowDateTime);
-    // `FILETIME` counts 100-nanosecond intervals.
-    let total_100ns = to_ticks(kernel).saturating_add(to_ticks(user));
-    Ok(Duration::from_nanos(total_100ns.saturating_mul(100)))
+    Ok(to_ticks(kernel).saturating_add(to_ticks(user)))
 }
 
 /// Crashes the renderer of `controller` through DevTools (`Page.crash`).

@@ -16,11 +16,13 @@ use std::thread;
 #[cfg(windows)]
 use std::time::{Duration, Instant};
 
-use fudy_core::PaperColor;
+use fudy_core::{Height, PaperColor};
 use serde_json::{Value, json};
 use tauri::{AppHandle, Manager};
 
+use crate::desk;
 use crate::layers::{self, LayerNote, Layers};
+use crate::placement::Screen;
 
 const TEST_FLAG: &str = "--layer-test";
 const BACKDROP_FLAG: &str = "--layer-backdrop";
@@ -29,11 +31,11 @@ const SAMPLE_FLAG: &str = "--sample-notes";
 #[cfg(windows)]
 const BACKDROP_LABEL: &str = "backdrop";
 #[cfg(windows)]
-const BACKDROP_TITLE: &str = "fudy-layer-backdrop";
+pub(crate) const BACKDROP_TITLE: &str = "fudy-layer-backdrop";
 #[cfg(windows)]
-const BACKDROP_COLOR: (u8, u8, u8) = (255, 0, 255);
+pub(crate) const BACKDROP_COLOR: (u8, u8, u8) = (255, 0, 255);
 #[cfg(windows)]
-const READY_LIMIT: Duration = Duration::from_secs(20);
+pub(crate) const READY_LIMIT: Duration = Duration::from_secs(20);
 #[cfg(windows)]
 const REBUILD_LIMIT: Duration = Duration::from_secs(10);
 #[cfg(windows)]
@@ -43,7 +45,7 @@ const SHORT_CLICK_WAIT: Duration = Duration::from_millis(500);
 #[cfg(windows)]
 const VK_A: u16 = 0x41;
 
-const PAPER_COLORS: [PaperColor; 5] = [
+pub(crate) const PAPER_COLORS: [PaperColor; 5] = [
     PaperColor::Cream,
     PaperColor::Peach,
     PaperColor::Sage,
@@ -110,8 +112,23 @@ pub fn run_backdrop() -> i32 {
 /// Opens `count` sample notes on the primary monitor until the process is ended.
 pub fn start_sample_notes(app: &AppHandle, count: usize) -> Result<(), String> {
     let notes = build_sample_notes(app, count)?;
-    layers::show(app, vec![notes])?;
+    layers::open(app, primary_screen(app)?, vec![notes])?;
     Ok(())
+}
+
+/// Only the primary monitor, so that the test sees the same windows on every machine.
+fn primary_screen(app: &AppHandle) -> Result<Vec<Screen>, String> {
+    let mut screens = desk::screens(app)?;
+    screens.truncate(1);
+    Ok(screens)
+}
+
+fn height_of(note: &LayerNote) -> f64 {
+    match note.height {
+        Height::Fixed(height) => f64::from(height),
+        // The sample notes all have a height.
+        Height::Auto => 0.0,
+    }
 }
 
 /// Starts the automated layer test on a background thread and exits with its status code.
@@ -126,45 +143,54 @@ pub fn start_test(app: &AppHandle, dir: PathBuf) -> Result<(), String> {
 }
 
 fn build_sample_notes(app: &AppHandle, count: usize) -> Result<Vec<LayerNote>, String> {
-    let monitor = app
-        .primary_monitor()
-        .map_err(|e| e.to_string())?
-        .or_else(|| app.available_monitors().ok()?.into_iter().next())
+    let screens = primary_screen(app)?;
+    let screen = screens
+        .first()
         .ok_or_else(|| "no monitor found".to_owned())?;
-    let area = monitor.work_area();
-    let scale = monitor.scale_factor();
-    let logical_w = f64::from(area.size.width) / scale;
-    let logical_h = f64::from(area.size.height) / scale;
-    Ok(sample_grid(count, (logical_w, logical_h)))
+    Ok(sample_grid(count, screen.area()))
 }
 
 /// Lays out `count` sample notes in a grid with gaps; every second note is pinned.
 fn sample_grid(count: usize, (width, height): (f64, f64)) -> Vec<LayerNote> {
     let (note_w, note_h, gap, margin) = if width >= 1450.0 && height >= 680.0 {
-        (236.0, 180.0, 48.0, 32.0)
+        (236, 180, 48.0, 32.0)
     } else {
-        (180.0, 120.0, 40.0, 24.0)
+        (180, 120, 40.0, 24.0)
     };
-    let cols = ((width - margin) / (note_w + gap)).floor().clamp(1.0, 5.0) as usize;
+    let (paper_w, paper_h) = (f64::from(note_w), f64::from(note_h));
+    let cols = ((width - margin) / (paper_w + gap)).floor().clamp(1.0, 5.0) as usize;
     (0..count)
         .map(|i| {
             let col = (i % cols) as f64;
             let row = (i / cols) as f64;
             LayerNote {
                 id: format!("sample-{i}"),
-                x: margin + col * (note_w + gap),
-                y: margin + row * (note_h + gap),
-                width: note_w,
-                height: note_h,
+                x: margin + col * (paper_w + gap),
+                y: margin + row * (paper_h + gap),
+                width: paper_w,
+                height: Height::Fixed(note_h),
                 color: PAPER_COLORS[i % PAPER_COLORS.len()],
                 pinned: i.is_multiple_of(2),
+                title: String::new(),
+                body: String::new(),
             }
         })
         .collect()
 }
 
 fn run(app: &AppHandle, dir: &Path) -> i32 {
-    let report_path = dir.join("layer-test.json");
+    run_with_report(app, dir, "layer-test.json", execute)
+}
+
+/// Writes an unfinished report, runs `body`, saves the final JSON report, and returns the exit
+/// code (0 only when `body` succeeded and every recorded point passed).
+pub(crate) fn run_with_report(
+    app: &AppHandle,
+    dir: &Path,
+    filename: &str,
+    body: impl FnOnce(&AppHandle, &mut Vec<Value>) -> Result<(), String>,
+) -> i32 {
+    let report_path = dir.join(filename);
     let save = |report: &Value| {
         std::fs::create_dir_all(dir)
             .and_then(|()| std::fs::write(&report_path, format!("{report:#}\n")))
@@ -178,7 +204,7 @@ fn run(app: &AppHandle, dir: &Path) -> i32 {
     }
 
     let mut points = Vec::new();
-    let outcome = execute(app, &mut points);
+    let outcome = body(app, &mut points);
     let monitors: Vec<Value> = app
         .available_monitors()
         .unwrap_or_default()
@@ -269,14 +295,7 @@ impl PointCtx<'_> {
         actual: Value,
         passed: bool,
     ) {
-        self.points.push(json!({
-            "name": name,
-            "criterion": criterion,
-            "at": at.map(|(x, y)| [x, y]),
-            "expected": expected,
-            "actual": actual,
-            "passed": passed,
-        }));
+        record_point(self.points, name, criterion, at, expected, actual, passed);
     }
 
     fn drain_hits(&self) {
@@ -389,17 +408,41 @@ impl PointCtx<'_> {
     }
 
     fn tell_backdrop(&mut self, order: &str) -> Result<(), String> {
-        let stdin = self
-            .backdrop
-            .stdin
-            .as_mut()
-            .ok_or_else(|| "backdrop stdin closed".to_owned())?;
-        writeln!(stdin, "{order}")
-            .and_then(|()| stdin.flush())
-            .map_err(|e| format!("backdrop {order}: {e}"))?;
-        thread::sleep(Duration::from_millis(300));
-        Ok(())
+        tell_backdrop(self.backdrop, order)
     }
+}
+
+#[cfg(windows)]
+pub(crate) fn record_point(
+    points: &mut Vec<Value>,
+    name: &str,
+    criterion: &str,
+    at: Option<(i32, i32)>,
+    expected: Value,
+    actual: Value,
+    passed: bool,
+) {
+    points.push(json!({
+        "name": name,
+        "criterion": criterion,
+        "at": at.map(|(x, y)| [x, y]),
+        "expected": expected,
+        "actual": actual,
+        "passed": passed,
+    }));
+}
+
+#[cfg(windows)]
+pub(crate) fn tell_backdrop(backdrop: &mut Child, order: &str) -> Result<(), String> {
+    let stdin = backdrop
+        .stdin
+        .as_mut()
+        .ok_or_else(|| "backdrop stdin closed".to_owned())?;
+    writeln!(stdin, "{order}")
+        .and_then(|()| stdin.flush())
+        .map_err(|e| format!("backdrop {order}: {e}"))?;
+    thread::sleep(Duration::from_millis(300));
+    Ok(())
 }
 
 #[cfg(windows)]
@@ -449,7 +492,7 @@ fn run_points(
     };
 
     // Point 1 (F-NOTE-01/A3): opening 10 notes never steals foreground focus from the backdrop.
-    let labels = layers::show(app, vec![notes.clone()])?;
+    let labels = layers::open(app, primary_screen(app)?, vec![notes.clone()])?;
     let layers_state = app.state::<Layers>();
     let started = Instant::now();
     let mut ready_at: Option<Instant> = None;
@@ -541,7 +584,7 @@ fn run_points(
     let empty_pt = ctx.to_screen(empty_css);
     let gap_css = (
         (pinned_note.x + pinned_note.width + normal_note.x) / 2.0,
-        pinned_note.y + pinned_note.height / 2.0,
+        pinned_note.y + height_of(&pinned_note) / 2.0,
     );
     let gap_pt = ctx.to_screen(gap_css);
     // In the half that the backdrop keeps, above the papers and their shadows.
@@ -557,20 +600,20 @@ fn run_points(
         let inside_points = [
             (
                 "centre",
-                (note.x + note.width / 2.0, note.y + note.height / 2.0),
+                (note.x + note.width / 2.0, note.y + height_of(note) / 2.0),
             ),
             ("inside top edge", (note.x + note.width / 2.0, note.y + 4.0)),
             (
                 "inside bottom edge",
-                (note.x + note.width / 2.0, note.y + note.height - 4.0),
+                (note.x + note.width / 2.0, note.y + height_of(note) - 4.0),
             ),
             (
                 "inside left edge",
-                (note.x + 4.0, note.y + note.height / 2.0),
+                (note.x + 4.0, note.y + height_of(note) / 2.0),
             ),
             (
                 "inside right edge",
-                (note.x + note.width - 4.0, note.y + note.height / 2.0),
+                (note.x + note.width - 4.0, note.y + height_of(note) / 2.0),
             ),
         ];
         for (part, css) in inside_points {
@@ -580,11 +623,11 @@ fn run_points(
         let outside_points = [
             (
                 "shadow below",
-                ctx.to_screen((note.x + note.width / 2.0, note.y + note.height + 10.0)),
+                ctx.to_screen((note.x + note.width / 2.0, note.y + height_of(note) + 10.0)),
             ),
             (
                 "shadow right",
-                ctx.to_screen((note.x + note.width + 10.0, note.y + note.height / 2.0)),
+                ctx.to_screen((note.x + note.width + 10.0, note.y + height_of(note) / 2.0)),
             ),
             ("gap between notes", gap_pt),
             ("empty part", empty_pt),
@@ -612,7 +655,7 @@ fn run_points(
     thread::sleep(Duration::from_millis(200));
     let pinned_center = ctx.to_screen((
         pinned_note.x + pinned_note.width / 2.0,
-        pinned_note.y + pinned_note.height / 2.0,
+        pinned_note.y + height_of(&pinned_note) / 2.0,
     ));
     let paper_pixel = testing::screen_pixel(pinned_center);
     ctx.record(
@@ -710,7 +753,7 @@ fn run_points(
     ctx.tell_backdrop("front")?;
     let normal_right_center = ctx.to_screen((
         rightmost_normal.x + rightmost_normal.width / 2.0,
-        rightmost_normal.y + rightmost_normal.height / 2.0,
+        rightmost_normal.y + height_of(&rightmost_normal) / 2.0,
     ));
     let backdrop_mid_x = area.position.x + (area.size.width as i32) / 2;
     let in_free_half = normal_right_center.0 > backdrop_mid_x;
@@ -906,7 +949,7 @@ fn run_points(
     let _ = testing::set_cursor(empty_pt);
     thread::sleep(Duration::from_millis(200));
     for note in &expected_pinned_notes {
-        let centre = ctx.to_screen((note.x + note.width / 2.0, note.y + note.height / 2.0));
+        let centre = ctx.to_screen((note.x + note.width / 2.0, note.y + height_of(note) / 2.0));
         let pixel = testing::screen_pixel(centre);
         ctx.record(
             &format!("rebuilt pinned note {} is drawn", note.id),
@@ -927,7 +970,7 @@ fn run_points(
     // Point 6b: destroy the normal layer window -> clicks pass through while broken, rebuilds in 10 s.
     let normal_center = ctx.to_screen((
         normal_note.x + normal_note.width / 2.0,
-        normal_note.y + normal_note.height / 2.0,
+        normal_note.y + height_of(&normal_note) / 2.0,
     ));
     let expected_normal_notes = layers_state.notes_of(normal_label);
     let old_normal_gen = layers_state.generation(normal_label).unwrap_or(0);
@@ -962,7 +1005,7 @@ fn run_points(
     let _ = testing::set_cursor(empty_pt);
     thread::sleep(Duration::from_millis(200));
     for note in &expected_normal_notes {
-        let centre = ctx.to_screen((note.x + note.width / 2.0, note.y + note.height / 2.0));
+        let centre = ctx.to_screen((note.x + note.width / 2.0, note.y + height_of(note) / 2.0));
         let pixel = testing::screen_pixel(centre);
         ctx.record(
             &format!("rebuilt normal note {} is drawn", note.id),
@@ -984,7 +1027,10 @@ fn run_points(
 }
 
 #[cfg(windows)]
-fn spawn_backdrop(hits: Sender<String>, keys: Sender<()>) -> Result<(Child, Receiver<()>), String> {
+pub(crate) fn spawn_backdrop(
+    hits: Sender<String>,
+    keys: Sender<()>,
+) -> Result<(Child, Receiver<()>), String> {
     let mut child = Command::new(std::env::current_exe().map_err(|e| e.to_string())?)
         .arg(BACKDROP_FLAG)
         .stdin(Stdio::piped())
@@ -1041,11 +1087,16 @@ fn is_paper_color((r, g, b): (u8, u8, u8)) -> bool {
 }
 
 #[cfg(windows)]
-fn is_near(a: (u8, u8, u8), b: (u8, u8, u8)) -> bool {
+pub(crate) fn is_near(a: (u8, u8, u8), b: (u8, u8, u8)) -> bool {
+    is_near_within(a, b, 7)
+}
+
+#[cfg(windows)]
+pub(crate) fn is_near_within(a: (u8, u8, u8), b: (u8, u8, u8), tolerance: u8) -> bool {
     a.0.abs_diff(b.0)
         .max(a.1.abs_diff(b.1))
         .max(a.2.abs_diff(b.2))
-        < 8
+        <= tolerance
 }
 
 #[cfg(test)]

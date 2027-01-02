@@ -2,7 +2,7 @@
 
 Dán note lên màn hình máy tính. Ghi trong vài giây, note hiện đúng lúc cần.
 
-> **Trạng thái:** đang làm [P1, note lõi](docs/02-lo-trinh.md#p1-note-lõi), chưa có bản cài đặt. App mới có khung: khay hệ thống và cửa sổ Giới thiệu, chưa có note. [P0, thử rủi ro](docs/10-bao-cao-p0.md) đã xong.
+> **Trạng thái:** đang làm [P1, note lõi](docs/02-lo-trinh.md#p1-note-lõi), chưa có bản cài đặt. App đã tạo được note từ khay hệ thống, lưu chữ và mở lại đúng chỗ; chưa có trình soạn thảo đầy đủ. [P0, thử rủi ro](docs/10-bao-cao-p0.md) đã xong.
 
 ## Fudy sẽ có gì
 

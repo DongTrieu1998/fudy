@@ -3,6 +3,15 @@ export interface PaperSize {
   height: number;
 }
 
+export type PaperState = 'rest' | 'hover' | 'drag';
+
+/** How far the corner of a paper lifts in each state, as a multiple of the lift at rest. */
+export const STATE_LIFT: Readonly<Record<PaperState, number>> = {
+  rest: 1,
+  hover: 1.3,
+  drag: 2.1,
+};
+
 export interface CreaseSeed {
   s: number;
   t: number;

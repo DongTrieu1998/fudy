@@ -5,12 +5,16 @@ mod about;
 #[cfg(test)]
 mod bindings;
 mod data;
+mod desk;
 mod exit;
 #[cfg(feature = "layer-test")]
 mod layer_test;
 mod layers;
 mod logs;
+#[cfg(feature = "layer-test")]
+mod note_test;
 mod notes;
+mod placement;
 mod startup;
 mod text;
 mod tray;
@@ -56,6 +60,7 @@ fn run_layer_test_mode(mode: layer_test::Mode) -> ! {
             layers::press_layer,
             layers::layer_ready,
             layers::layer_failed,
+            layers::focus_layer,
         ]);
     let app = match builder.build(context()) {
         Ok(app) => app,
@@ -94,7 +99,59 @@ fn run_layer_test_mode(mode: layer_test::Mode) -> ! {
     std::process::exit(0);
 }
 
+#[cfg(feature = "layer-test")]
+fn run_note_test_mode(dir: std::path::PathBuf) -> ! {
+    let builder = tauri::Builder::default()
+        .manage(Layers::new())
+        .invoke_handler(tauri::generate_handler![
+            notes::edit_note,
+            layers::layer_notes,
+            layers::set_layer_papers,
+            layers::press_layer,
+            layers::layer_ready,
+            layers::layer_failed,
+            layers::focus_layer,
+        ]);
+    let app = match builder.build(context()) {
+        Ok(app) => app,
+        Err(error) => {
+            layer_test::report_stderr(&format!("note_test.app: {error}"));
+            std::process::exit(1);
+        }
+    };
+    let mut dir = Some(dir);
+    app.run(move |app, event| match event {
+        RunEvent::Ready => {
+            if let Some(dir) = dir.take()
+                && let Err(error) = note_test::start_test(app, dir)
+            {
+                layer_test::report_stderr(&format!("note_test.start: {error}"));
+                app.state::<Layers>().begin_exit();
+                app.exit(1);
+            }
+        }
+        // As in the real app: losing the last layer is not quitting.
+        RunEvent::ExitRequested {
+            code: None, api, ..
+        } => api.prevent_exit(),
+        RunEvent::ExitRequested { code: Some(_), .. } | RunEvent::Exit => exit::prepare(app),
+        _ => {}
+    });
+    std::process::exit(0);
+}
+
 fn main() {
+    #[cfg(feature = "layer-test")]
+    if let Some(parsed) = note_test::parse_args(std::env::args().skip(1)) {
+        match parsed {
+            Ok(dir) => run_note_test_mode(dir),
+            Err(error) => {
+                layer_test::report_stderr(&format!("note_test.args: {error}"));
+                std::process::exit(1);
+            }
+        }
+    }
+
     #[cfg(feature = "layer-test")]
     if let Some(parsed) = layer_test::parse_args(std::env::args().skip(1)) {
         match parsed {
@@ -109,7 +166,7 @@ fn main() {
     startup::watch_panics();
     let builder = tauri::Builder::default()
         // Must stay the first plugin: a second process has to exit before anything else runs.
-        // It has no arguments to act on yet, and there are no notes, so show About.
+        // TODO(FUDY-64): show the notes again on a second launch; until then, show About.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             about::show(app)
         }))
@@ -128,6 +185,7 @@ fn main() {
             layers::press_layer,
             layers::layer_ready,
             layers::layer_failed,
+            layers::focus_layer,
         ]);
     let app = match builder.build(context()) {
         Ok(app) => app,
@@ -140,6 +198,7 @@ fn main() {
             // First, so that a request to end is heard while the rest starts.
             exit::watch_session_end(app);
             open_data(app);
+            desk::open_notes(app);
             match tray::create(app) {
                 Ok(()) => startup::succeeded(),
                 Err(error) => startup::fail(startup::TRAY, &error),
@@ -227,7 +286,11 @@ mod tests {
                 "allow-set-layer-papers",
                 "allow-press-layer",
                 "allow-layer-ready",
-                "allow-layer-failed"
+                "allow-layer-failed",
+                "allow-focus-layer",
+                "allow-edit-note",
+                "core:event:allow-listen",
+                "core:event:allow-unlisten"
             ])
         );
 
@@ -247,6 +310,11 @@ mod tests {
         assert_eq!(invoke(&layer, "layer_notes"), Ok(()));
         let refused = invoke(&layer, "list_notes").unwrap_err();
         assert!(refused.contains("not allowed"), "{refused}");
+        // It may listen for its reload. The call itself fails on the arguments of this test.
+        let listen = invoke(&layer, "plugin:event|listen").unwrap_err();
+        assert!(!listen.contains("not allowed"), "{listen}");
+        let emit = invoke(&layer, "plugin:event|emit").unwrap_err();
+        assert!(emit.contains("not allowed"), "{emit}");
     }
 
     fn config() -> serde_json::Value {

@@ -19,6 +19,11 @@ mod tests {
     #[test]
     fn every_text_the_native_side_shows_exists() {
         for key in [
+            crate::tray::NEW_NOTE_TEXT,
+            crate::desk::UNREADABLE_TITLE_TEXT,
+            crate::desk::UNREADABLE_TEXT,
+            crate::desk::UNAVAILABLE_TITLE_TEXT,
+            crate::desk::UNAVAILABLE_TEXT,
             crate::tray::ABOUT_TEXT,
             crate::tray::QUIT_TEXT,
             crate::about::TITLE_TEXT,

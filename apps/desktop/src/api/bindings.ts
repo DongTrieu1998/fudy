@@ -81,4 +81,13 @@ field: string | null,
  */
 current: PlacedNote | null, };
 
-export type LayerNote = { id: string, x: number, y: number, width: number, height: number, color: PaperColor, pinned: boolean, };
+export type LayerNote = { id: string, x: number, y: number, width: number, height: Height, color: PaperColor, pinned: boolean, title: string, body: string, };
+
+/**
+ * What a layer page shows. No `Debug`: it would print the notes.
+ */
+export type LayerContent = { notes: Array<LayerNote>, 
+/**
+ * A note that the user has just made, which should get the keyboard.
+ */
+focus: string | null, };

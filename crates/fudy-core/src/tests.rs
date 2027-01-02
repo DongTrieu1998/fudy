@@ -19,6 +19,8 @@ impl ErrorCode for Full {
 #[derive(Default)]
 struct Data {
     notes: BTreeMap<NoteId, PlacedNote>,
+    /// Ids in the order the notes were created.
+    created: Vec<NoteId>,
     log: Vec<LogEntry>,
     full: bool,
 }
@@ -42,6 +44,12 @@ impl NoteStore for Memory {
         })
     }
 
+    fn newest_color(&self) -> Result<Option<PaperColor>, Full> {
+        let data = self.0.borrow();
+        let newest = data.created.last().and_then(|id| data.notes.get(id));
+        Ok(newest.map(|placed| placed.note.color))
+    }
+
     fn save(&mut self, change: &Change, entry: &LogEntry) -> Result<(), Full> {
         let mut data = self.0.borrow_mut();
         if data.full {
@@ -49,6 +57,7 @@ impl NoteStore for Memory {
         }
         match *change {
             Change::Created(placed) => {
+                data.created.push(placed.note.id);
                 data.notes.insert(placed.note.id, placed.clone());
             }
             Change::Note { after, .. } => {
@@ -482,4 +491,71 @@ fn stored_names_and_json_do_not_change() {
             r#""opacity":1.0,"z_order":0}"#,
         ),
     );
+}
+
+#[test]
+fn the_colors_go_round_in_the_order_of_the_design() {
+    // F-NOTE-05/A2
+    let order = [
+        PaperColor::Cream,
+        PaperColor::Peach,
+        PaperColor::Sage,
+        PaperColor::Powder,
+        PaperColor::Ivory,
+    ];
+    for (index, color) in order.into_iter().enumerate() {
+        assert_eq!(color.next(), order[(index + 1) % order.len()]);
+    }
+}
+
+impl Fixture {
+    /// Creates a note of that color one millisecond after the last call, because the id is made
+    /// from the time.
+    fn note_of(&mut self, color: PaperColor) -> PlacedNote {
+        self.clock.0.set(self.clock.0.get() + 1);
+        let new = NewNote {
+            title: String::new(),
+            body: String::new(),
+            color,
+            layout: Layout::default(),
+        };
+        self.run(Command::Create(new)).note
+    }
+}
+
+#[test]
+fn the_first_note_is_cream_and_the_next_follows_the_newest() {
+    // F-NOTE-05/A2
+    let mut f = fixture();
+    assert_eq!(f.core.next_color().unwrap(), PaperColor::Cream);
+    f.note_of(PaperColor::Sage);
+    assert_eq!(f.core.next_color().unwrap(), PaperColor::Powder);
+    f.note_of(PaperColor::Ivory);
+    assert_eq!(f.core.next_color().unwrap(), PaperColor::Cream);
+}
+
+#[test]
+fn trashing_the_newest_note_does_not_repeat_its_color() {
+    // F-NOTE-05/A2
+    let mut f = fixture();
+    f.note_of(PaperColor::Cream);
+    let newest = f.note_of(PaperColor::Peach).note.id;
+    f.run(Command::Trash { id: newest });
+    assert_eq!(f.core.next_color().unwrap(), PaperColor::Sage);
+}
+
+#[test]
+fn editing_an_older_note_does_not_change_the_next_color() {
+    let mut f = fixture();
+    let older = f.note_of(PaperColor::Cream).note.id;
+    f.note_of(PaperColor::Peach);
+    let recolor = Command::Edit {
+        id: older,
+        change: NoteEdit {
+            color: Some(PaperColor::Ivory),
+            ..Default::default()
+        },
+    };
+    f.run(recolor);
+    assert_eq!(f.core.next_color().unwrap(), PaperColor::Sage);
 }
