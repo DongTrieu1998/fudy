@@ -41,6 +41,19 @@ pub enum PaperColor {
     Ivory,
 }
 
+impl PaperColor {
+    /// The color after this one in the order that new notes take (docs/04, "Màu giấy").
+    pub fn next(self) -> Self {
+        match self {
+            Self::Cream => Self::Peach,
+            Self::Peach => Self::Sage,
+            Self::Sage => Self::Powder,
+            Self::Powder => Self::Ivory,
+            Self::Ivory => Self::Cream,
+        }
+    }
+}
+
 /// A new value needs a schema migration even if no table changes, so that an older app says
 /// `store.too_new` instead of failing to read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

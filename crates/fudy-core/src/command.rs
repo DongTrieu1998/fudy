@@ -194,6 +194,10 @@ pub trait NoteStore {
 
     fn list(&self, state: NoteState) -> Result<NoteList, Self::Error>;
 
+    /// The color of the note that was created last, in any state. `None` without notes, and when
+    /// that color cannot be read: it must not stop the user from making a note.
+    fn newest_color(&self) -> Result<Option<PaperColor>, Self::Error>;
+
     /// Saves the change and its log entry in one transaction.
     fn save(&mut self, change: &Change, entry: &LogEntry) -> Result<(), Self::Error>;
 }

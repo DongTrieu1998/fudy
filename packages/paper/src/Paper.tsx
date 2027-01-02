@@ -3,13 +3,12 @@ import './paper.css';
 import { memo, useCallback, useId, useMemo, useState } from 'react';
 import { flushSync } from 'react-dom';
 
-import { GRAIN_TILE, creaseSeed, paperGeometry } from './geometry';
-import type { PaperSize } from './geometry';
+import { GRAIN_TILE, STATE_LIFT, creaseSeed, paperGeometry } from './geometry';
+import type { PaperSize, PaperState } from './geometry';
 import grainUrl from './grain.png';
 import { useLift } from './use-lift';
 
 export type PaperColor = 'cream' | 'peach' | 'sage' | 'powder' | 'ivory';
-export type PaperState = 'rest' | 'hover' | 'drag';
 
 export interface PaperProps {
   noteId: string;
@@ -17,12 +16,6 @@ export interface PaperProps {
   state?: PaperState;
   restLift?: number;
 }
-
-const STATE_MULTIPLIER: Record<PaperState, number> = {
-  rest: 1,
-  hover: 1.3,
-  drag: 2.1,
-};
 
 const EMPTY_SIZE: PaperSize = { width: 0, height: 0 };
 
@@ -73,7 +66,7 @@ export const Paper = memo(function Paper({
     };
   }, []);
 
-  const lift = useLift(restLift * STATE_MULTIPLIER[state]);
+  const lift = useLift(restLift * STATE_LIFT[state]);
   const seed = useMemo(() => creaseSeed(noteId), [noteId]);
   const hasSize = size.width > 0 && size.height > 0;
   const geometry = useMemo(

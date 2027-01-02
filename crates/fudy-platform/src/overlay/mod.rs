@@ -42,6 +42,23 @@ pub fn show_let_through(window: WindowHandle) -> Result<(), PlatformError> {
     }
 }
 
+/// Gives the keyboard to a layer window. Windows only allows it to the program that the user
+/// has just used, so it fails when another program was chosen in the meantime.
+///
+/// Not through the window library, which takes a layer for hidden because it did not show it.
+/// The webview gets the keyboard when its window does.
+pub fn activate(window: WindowHandle) -> Result<(), PlatformError> {
+    #[cfg(windows)]
+    {
+        windows::activate(window)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = window;
+        Err(PlatformError::Unsupported)
+    }
+}
+
 /// Starts to track a window without showing it, for papers that arrive before the window is shown.
 /// Does nothing if it is already registered.
 pub fn register(window: WindowHandle) -> Result<(), PlatformError> {

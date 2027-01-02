@@ -26,13 +26,13 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetAsyncKeyState, VK_LBUTTON, VK_MBUTTON, VK_RBUTTON, VK_XBUTTON1, VK_XBUTTON2,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    CallNextHookEx, GWL_EXSTYLE, GetCursorPos, GetMessageW, GetWindowLongW,
+    CallNextHookEx, GWL_EXSTYLE, GWL_STYLE, GetCursorPos, GetMessageW, GetWindowLongW,
     GetWindowThreadProcessId, HC_ACTION, HWND_TOP, LWA_ALPHA, MSG, MSLLHOOKSTRUCT,
     SMTO_ABORTIFHUNG, SMTO_BLOCK, SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
-    SendMessageTimeoutW, SetLayeredWindowAttributes, SetWindowLongW, SetWindowPos,
-    SetWindowsHookExW, ShowWindow, WH_MOUSE_LL, WM_LBUTTONDOWN, WM_MBUTTONDOWN, WM_NULL,
-    WM_RBUTTONDOWN, WM_XBUTTONDOWN, WS_EX_APPWINDOW, WS_EX_LAYERED, WS_EX_TOOLWINDOW,
-    WS_EX_TRANSPARENT,
+    SendMessageTimeoutW, SetForegroundWindow, SetLayeredWindowAttributes, SetWindowLongW,
+    SetWindowPos, SetWindowsHookExW, ShowWindow, WH_MOUSE_LL, WM_LBUTTONDOWN, WM_MBUTTONDOWN,
+    WM_NULL, WM_RBUTTONDOWN, WM_XBUTTONDOWN, WS_EX_APPWINDOW, WS_EX_LAYERED, WS_EX_TOOLWINDOW,
+    WS_EX_TRANSPARENT, WS_SYSMENU,
 };
 
 use super::WindowHandle;
@@ -81,6 +81,19 @@ pub fn show_let_through(window: WindowHandle) -> Result<(), PlatformError> {
     Ok(())
 }
 
+/// Makes a window the one in use.
+pub fn activate(window: WindowHandle) -> Result<(), PlatformError> {
+    // SAFETY: a window handle is an opaque value that Windows checks; a stale one
+    // only makes `SetForegroundWindow` return false.
+    if unsafe { SetForegroundWindow(HWND(window.raw() as *mut _)) }.as_bool() {
+        Ok(())
+    } else {
+        Err(PlatformError::Os(
+            "Windows did not give the window the keyboard".to_owned(),
+        ))
+    }
+}
+
 /// Starts to track a window that is still hidden, see-through everywhere until it has
 /// papers. Does nothing for a window that is already registered.
 pub fn register(window: WindowHandle) -> Result<(), PlatformError> {
@@ -97,6 +110,7 @@ pub fn register(window: WindowHandle) -> Result<(), PlatformError> {
         PAPERS_CHANGED.notify_one();
     }
     leave_switchers(hwnd);
+    remove_system_menu(hwnd);
     // SAFETY: a window handle is an opaque value that Windows checks; a stale one
     // only makes these calls fail harmlessly.
     let style = unsafe { GetWindowLongW(hwnd, GWL_EXSTYLE) };
@@ -114,6 +128,17 @@ fn leave_switchers(window: HWND) {
         let style = GetWindowLongW(window, GWL_EXSTYLE);
         let tool = (style | WS_EX_TOOLWINDOW.0 as i32) & !(WS_EX_APPWINDOW.0 as i32);
         SetWindowLongW(window, GWL_EXSTYLE, tool);
+    }
+}
+
+/// A layer with the keyboard would otherwise open the system menu of Windows on Alt+Space,
+/// whose "Move" drags the whole layer, and every note with it, off the screen.
+fn remove_system_menu(window: HWND) {
+    // SAFETY: a window handle is an opaque value that Windows checks; a stale one
+    // only makes these calls fail harmlessly.
+    unsafe {
+        let style = GetWindowLongW(window, GWL_STYLE);
+        SetWindowLongW(window, GWL_STYLE, style & !(WS_SYSMENU.0 as i32));
     }
 }
 

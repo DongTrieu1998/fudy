@@ -1,23 +1,26 @@
 //! The only module that creates note layer windows.
 //!
-//! Each monitor with notes gets at most two transparent overlay windows: `layer-<n>-normal`
-//! (built first) and `layer-<n>-pinned` (always on top).
+//! Each monitor gets at most two transparent overlay windows: `layer-<n>-normal` (built first)
+//! and `layer-<n>-pinned` (always on top). The pinned one is made even without notes, because a
+//! window takes too long to build for a new note to wait for it. The normal one is made only when
+//! it has notes.
 
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use fudy_core::PaperColor;
+use fudy_core::{Height, PaperColor, PlacedNote};
 use fudy_platform::overlay::{self, WindowHandle};
 use fudy_platform::shape::Polygon;
 use serde::Serialize;
 use tauri::{
-    AppHandle, Manager, PhysicalPosition, PhysicalSize, Runtime, State, WebviewUrl, WebviewWindow,
-    WebviewWindowBuilder, WindowEvent,
+    AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, Runtime, State, WebviewUrl,
+    WebviewWindow, WebviewWindowBuilder, WindowEvent,
 };
 
 use crate::logs;
+use crate::placement::Screen;
 
 const LAYER_PREFIX: &str = "layer-";
 const PINNED_SUFFIX: &str = "-pinned";
@@ -27,6 +30,11 @@ const NORMAL_SUFFIX: &str = "-normal";
 const READY_TIMEOUT: Duration = Duration::from_secs(20);
 /// A layer that stays ready this long resets its failure backoff to 0 s.
 const STABLE_FOR: Duration = Duration::from_secs(60);
+/// How long a newly created note's wish for the keyboard counts: long enough for a layer to be
+/// built, short enough that the user is still waiting for it.
+const FOCUS_TIMEOUT: Duration = Duration::from_secs(10);
+/// Tells a page to load its notes again.
+const NOTES_EVENT: &str = "layer:notes";
 /// Backoff delays (seconds) for consecutive failures; never gives up.
 const BACKOFF_SECS: [u64; 5] = [0, 1, 5, 30, 60];
 
@@ -38,18 +46,20 @@ pub struct LayerNote {
     pub x: f64,
     pub y: f64,
     pub width: f64,
-    pub height: f64,
+    pub height: Height,
     pub color: PaperColor,
     pub pinned: bool,
+    pub title: String,
+    pub body: String,
 }
 
-#[derive(Debug, Clone, Copy)]
-struct WorkArea {
-    x: i32,
-    y: i32,
-    width: u32,
-    height: u32,
-    scale: f64,
+/// What a layer page shows. No `Debug`: it would print the notes.
+#[derive(Clone, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct LayerContent {
+    pub notes: Vec<LayerNote>,
+    /// A note that the user has just made, which should get the keyboard.
+    pub focus: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -144,18 +154,207 @@ impl RecoveryState {
     }
 }
 
+#[derive(Clone)]
+struct FocusWish {
+    id: String,
+    at: Instant,
+}
+
+impl FocusWish {
+    fn is_fresh(&self, now: Instant) -> bool {
+        now.saturating_duration_since(self.at) < FOCUS_TIMEOUT
+    }
+}
+
 struct LayerEntry {
     pinned: bool,
-    area: WorkArea,
+    screen: usize,
     notes: Vec<LayerNote>,
+    focus: Option<FocusWish>,
     handle: Option<WindowHandle>,
     recovery: RecoveryState,
+}
+
+impl LayerEntry {
+    fn new(screen: usize, pinned: bool, notes: Vec<LayerNote>, now: Instant) -> Self {
+        Self {
+            pinned,
+            screen,
+            notes,
+            focus: None,
+            handle: None,
+            recovery: RecoveryState::new(now),
+        }
+    }
+}
+
+/// What `put` leaves to do once the state is unlocked.
+#[derive(Debug, PartialEq, Eq)]
+enum Put {
+    /// The layer is there: its page has to load again.
+    Reload(String),
+    /// The layer has to be built.
+    Build(String),
+    /// The layers are not open yet.
+    Waiting,
 }
 
 #[derive(Default)]
 struct LayersState {
     exiting: bool,
+    /// The screens that the layers were opened on, the primary one first. Empty until then.
+    screens: Vec<Screen>,
     entries: HashMap<String, LayerEntry>,
+    /// A note made before the layers were open that should get the keyboard.
+    early_focus: Option<FocusWish>,
+}
+
+impl LayersState {
+    /// Fills the entries of a start and returns the labels to build, in order.
+    fn open(
+        &mut self,
+        screens: Vec<Screen>,
+        notes_by_screen: Vec<Vec<LayerNote>>,
+        now: Instant,
+    ) -> Result<Vec<String>, String> {
+        if !self.screens.is_empty() {
+            return Err("layers are already shown".to_owned());
+        }
+        let mut notes_by_screen = notes_by_screen.into_iter();
+        let mut labels = Vec::new();
+        for screen in 0..screens.len() {
+            let (pinned_notes, normal_notes): (Vec<_>, Vec<_>) = notes_by_screen
+                .next()
+                .unwrap_or_default()
+                .into_iter()
+                .partition(|note| note.pinned);
+            // Normal layer first so the pinned layer ends up above it.
+            for (pinned, notes) in [(false, normal_notes), (true, pinned_notes)] {
+                if !pinned && notes.is_empty() {
+                    continue;
+                }
+                let label = layer_label(screen, pinned);
+                self.entries
+                    .insert(label.clone(), LayerEntry::new(screen, pinned, notes, now));
+                labels.push(label);
+            }
+        }
+        self.screens = screens;
+        if let Some(wish) = self.early_focus.take() {
+            self.focus_on(wish);
+        }
+        Ok(labels)
+    }
+
+    /// Gives the keyboard wish to the layer that holds the note, and takes it from the others:
+    /// only the newest note gets the keyboard.
+    fn focus_on(&mut self, wish: FocusWish) {
+        for entry in self.entries.values_mut() {
+            let holds = entry.notes.iter().any(|note| note.id == wish.id);
+            entry.focus = holds.then(|| wish.clone());
+        }
+    }
+
+    fn put(&mut self, screen: usize, note: LayerNote, focus: bool, now: Instant) -> Put {
+        let wish = focus.then(|| FocusWish {
+            id: note.id.clone(),
+            at: now,
+        });
+        if self.screens.is_empty() {
+            // `open` gets the note from the database.
+            self.early_focus = wish.or_else(|| self.early_focus.take());
+            return Put::Waiting;
+        }
+        let screen = if screen < self.screens.len() {
+            screen
+        } else {
+            0
+        };
+        let pinned = note.pinned;
+        let label = layer_label(screen, pinned);
+        let put = if self.entries.contains_key(&label) {
+            Put::Reload(label.clone())
+        } else {
+            Put::Build(label.clone())
+        };
+        self.entries
+            .entry(label)
+            .or_insert_with(|| LayerEntry::new(screen, pinned, Vec::new(), now))
+            .notes
+            .push(note);
+        if let Some(wish) = wish {
+            self.focus_on(wish);
+        }
+        put
+    }
+
+    /// The top left corners of the notes of a screen, in both layers.
+    fn positions(&self, screen: usize) -> Vec<(f64, f64)> {
+        self.entries
+            .values()
+            .filter(|entry| entry.screen == screen)
+            .flat_map(|entry| entry.notes.iter().map(|note| (note.x, note.y)))
+            .collect()
+    }
+
+    fn note_changed(&mut self, placed: &PlacedNote) {
+        let id = placed.note.id.to_string();
+        for note in self
+            .entries
+            .values_mut()
+            .flat_map(|entry| entry.notes.iter_mut())
+            .filter(|note| note.id == id)
+        {
+            note.title.clone_from(&placed.note.title);
+            note.body.clone_from(&placed.note.body);
+            note.color = placed.note.color;
+        }
+    }
+
+    fn content(&self, label: &str, now: Instant) -> LayerContent {
+        let entry = self.entries.get(label);
+        LayerContent {
+            notes: entry.map(|entry| entry.notes.clone()).unwrap_or_default(),
+            focus: entry
+                .and_then(|entry| entry.focus.as_ref())
+                .filter(|wish| wish.is_fresh(now))
+                .map(|wish| wish.id.clone()),
+        }
+    }
+
+    /// The handle of `label`, if it is a layer in use: not exiting, not replaced, not broken.
+    fn in_use(&self, label: &str, handle: Option<WindowHandle>) -> Option<WindowHandle> {
+        let entry = self.entries.get(label)?;
+        (!self.exiting && is_current(entry, handle) && !entry.recovery.is_rebuilding())
+            .then_some(handle)
+            .flatten()
+    }
+
+    /// Takes the keyboard wish for `id` only while `handle` is still the layer in use, so a
+    /// broken or replaced layer keeps the wish for its replacement.
+    fn take_focus_if_in_use(
+        &mut self,
+        label: &str,
+        handle: Option<WindowHandle>,
+        id: &str,
+        now: Instant,
+    ) -> Option<WindowHandle> {
+        let handle = self.in_use(label, handle)?;
+        self.take_focus(label, id, now).then_some(handle)
+    }
+
+    /// Whether the layer still wishes the keyboard for that note. The wish is then gone, and an
+    /// expired wish is removed too.
+    fn take_focus(&mut self, label: &str, id: &str, now: Instant) -> bool {
+        let Some(entry) = self.entries.get_mut(label) else {
+            return false;
+        };
+        if entry.focus.as_ref().is_some_and(|wish| !wish.is_fresh(now)) {
+            entry.focus = None;
+            return false;
+        }
+        entry.focus.take_if(|wish| wish.id == id).is_some()
+    }
 }
 
 /// Shared state for all note layer windows.
@@ -176,6 +375,26 @@ impl Layers {
             #[cfg(feature = "layer-test")]
             hits: Arc::new(Mutex::new(None)),
         }
+    }
+
+    fn lock(&self) -> MutexGuard<'_, LayersState> {
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// The screens that the layers cover, the primary one first. `None` until they are open.
+    pub fn screens(&self) -> Option<Vec<Screen>> {
+        let state = self.lock();
+        (!state.screens.is_empty()).then(|| state.screens.clone())
+    }
+
+    /// The top left corners of all notes on that screen.
+    pub fn positions(&self, screen: usize) -> Vec<(f64, f64)> {
+        self.lock().positions(screen)
+    }
+
+    /// Brings the copy of a note up to date. No window is called.
+    pub fn note_changed(&self, placed: &PlacedNote) {
+        self.lock().note_changed(placed);
     }
 
     /// Marks the app as exiting so destroyed layer windows are not rebuilt.
@@ -238,78 +457,27 @@ fn layer_label(monitor_index: usize, pinned: bool) -> String {
     format!("{LAYER_PREFIX}{monitor_index}{suffix}")
 }
 
-/// Opens the needed layer windows for `notes_by_monitor` (ordered primary monitor first).
+/// Opens the layers of every screen in `screens` (primary one first) with the notes of each.
 /// Returns an error and creates nothing on platforms where click-through is unsupported.
-// FUDY-57 opens the first real note; until then only `layer-test` calls this entry point.
-#[cfg_attr(not(feature = "layer-test"), allow(dead_code))]
-pub fn show(app: &AppHandle, notes_by_monitor: Vec<Vec<LayerNote>>) -> Result<Vec<String>, String> {
+pub fn open(
+    app: &AppHandle,
+    screens: Vec<Screen>,
+    notes_by_screen: Vec<Vec<LayerNote>>,
+) -> Result<Vec<String>, String> {
     if !overlay::SUPPORTED {
         return Err("note layers are not supported on this platform".to_owned());
     }
-
-    let mut monitors = app.available_monitors().map_err(|e| e.to_string())?;
-    let primary = app.primary_monitor().map_err(|e| e.to_string())?;
-    // Primary monitor is always index 0.
-    monitors.sort_by_key(|m| {
-        primary
-            .as_ref()
-            .is_none_or(|p| p.position() != m.position())
-    });
-    if monitors.is_empty() {
+    if screens.is_empty() {
         return Err("no monitor found".to_owned());
     }
 
-    let areas: Vec<WorkArea> = monitors
-        .iter()
-        .map(|monitor| {
-            let area = monitor.work_area();
-            WorkArea {
-                x: area.position.x,
-                y: area.position.y,
-                width: area.size.width,
-                height: area.size.height,
-                scale: monitor.scale_factor(),
-            }
-        })
-        .collect();
-
-    let layers = app.state::<Layers>();
-    let now = Instant::now();
-    let mut labels_to_build = Vec::new();
-    {
-        let mut state = layers.state.lock().unwrap_or_else(PoisonError::into_inner);
-        if !state.entries.is_empty() {
-            return Err("layers are already shown".to_owned());
-        }
-        for (monitor_index, monitor_notes) in notes_by_monitor.into_iter().enumerate() {
-            let Some(&area) = areas.get(monitor_index) else {
-                break;
-            };
-            let (pinned_notes, normal_notes): (Vec<_>, Vec<_>) =
-                monitor_notes.into_iter().partition(|note| note.pinned);
-            // Normal layer first so the pinned layer ends up above it.
-            for (pinned, notes) in [(false, normal_notes), (true, pinned_notes)] {
-                if notes.is_empty() {
-                    continue;
-                }
-                let label = layer_label(monitor_index, pinned);
-                state.entries.insert(
-                    label.clone(),
-                    LayerEntry {
-                        pinned,
-                        area,
-                        notes,
-                        handle: None,
-                        recovery: RecoveryState::new(now),
-                    },
-                );
-                labels_to_build.push(label);
-            }
-        }
-    }
+    let labels = app
+        .state::<Layers>()
+        .lock()
+        .open(screens, notes_by_screen, Instant::now())?;
 
     let app_handle = app.clone();
-    let planned = labels_to_build.clone();
+    let planned = labels.clone();
     // Creating windows inside an event handler deadlocks on Windows; build on a worker thread,
     // one at a time.
     thread::spawn(move || {
@@ -318,7 +486,28 @@ pub fn show(app: &AppHandle, notes_by_monitor: Vec<Vec<LayerNote>>) -> Result<Ve
         }
     });
 
-    Ok(labels_to_build)
+    Ok(labels)
+}
+
+/// Puts a new note on the layer of that screen. With `focus`, the page gives it the keyboard.
+pub fn add(app: &AppHandle, screen: usize, note: LayerNote, focus: bool) {
+    let put = app
+        .state::<Layers>()
+        .lock()
+        .put(screen, note, focus, Instant::now());
+    match put {
+        // A page that is still loading gets the note when it asks.
+        Put::Reload(label) => {
+            if let Err(error) = app.emit_to(label.as_str(), NOTES_EVENT, ()) {
+                logs::error("layer.notes", &format!("{label}: {error}"));
+            }
+        }
+        Put::Build(label) => {
+            let app = app.clone();
+            thread::spawn(move || build_layer(&app, &label));
+        }
+        Put::Waiting => {}
+    }
 }
 
 fn build_layer(app: &AppHandle, label: &str) {
@@ -328,20 +517,21 @@ fn build_layer(app: &AppHandle, label: &str) {
         .lock()
         .unwrap_or_else(PoisonError::into_inner);
 
-    let (area, pinned, generation) = {
-        let mut state = layers.state.lock().unwrap_or_else(PoisonError::into_inner);
+    let (screen, pinned, generation) = {
+        let mut guard = layers.lock();
+        let state = &mut *guard;
         if state.exiting {
             return;
         }
         let Some(entry) = state.entries.get_mut(label) else {
             return;
         };
-        if entry.notes.is_empty() {
+        let Some(screen) = state.screens.get(entry.screen) else {
             return;
-        }
+        };
         let generation = entry.recovery.start_build(Instant::now());
         entry.handle = None;
-        (entry.area, entry.pinned, generation)
+        (screen.clone(), entry.pinned, generation)
     };
 
     wait_until_label_free(app, label);
@@ -360,13 +550,10 @@ fn build_layer(app: &AppHandle, label: &str) {
         .visible(false)
         .browser_accelerator_keys(cfg!(debug_assertions))
         .position(
-            f64::from(area.x) / area.scale,
-            f64::from(area.y) / area.scale,
+            f64::from(screen.area_position.0) / screen.scale,
+            f64::from(screen.area_position.1) / screen.scale,
         )
-        .inner_size(
-            f64::from(area.width) / area.scale,
-            f64::from(area.height) / area.scale,
-        )
+        .inner_size(screen.area().0, screen.area().1)
         .build();
 
     let window = match built {
@@ -422,8 +609,8 @@ fn build_layer(app: &AppHandle, label: &str) {
 
     // Set position and size twice: moving onto a monitor with a different DPI can
     // make the window library rescale the window on the first move.
-    let wanted_pos = PhysicalPosition::new(area.x, area.y);
-    let wanted_size = PhysicalSize::new(area.width, area.height);
+    let wanted_pos = PhysicalPosition::new(screen.area_position.0, screen.area_position.1);
+    let wanted_size = PhysicalSize::new(screen.area_size.0, screen.area_size.1);
     for _ in 0..2 {
         if let Err(error) = window
             .set_position(wanted_pos)
@@ -526,9 +713,6 @@ fn spawn_ready_watcher(app: AppHandle, label: String, generation: u64) {
                 return;
             }
             state.entries.get_mut(&label).and_then(|entry| {
-                if entry.notes.is_empty() {
-                    return None;
-                }
                 let delay = entry
                     .recovery
                     .check_ready_timeout(generation, Instant::now())?;
@@ -551,9 +735,6 @@ fn report_broken(app: &AppHandle, label: &str, generation: u64, reason: &'static
         let Some(entry) = state.entries.get_mut(label) else {
             return;
         };
-        if entry.notes.is_empty() {
-            return;
-        }
         entry
             .recovery
             .report_broken(generation, Instant::now())
@@ -636,11 +817,7 @@ fn is_current(entry: &LayerEntry, handle: Option<WindowHandle>) -> bool {
 /// forgets a destroyed window: that one cannot come between this check and its use.
 fn layer_in_use(window: &WebviewWindow, layers: &Layers) -> Option<WindowHandle> {
     let handle = current_handle(window);
-    let state = layers.state.lock().unwrap_or_else(PoisonError::into_inner);
-    let entry = state.entries.get(window.label())?;
-    (!state.exiting && is_current(entry, handle) && !entry.recovery.is_rebuilding())
-        .then_some(handle)
-        .flatten()
+    layers.lock().in_use(window.label(), handle)
 }
 
 fn require_layer(label: &str) -> Result<(), String> {
@@ -655,14 +832,34 @@ fn require_layer(label: &str) -> Result<(), String> {
 pub fn layer_notes<R: Runtime>(
     window: WebviewWindow<R>,
     layers: State<'_, Layers>,
-) -> Result<Vec<LayerNote>, String> {
+) -> Result<LayerContent, String> {
     require_layer(window.label())?;
-    let state = layers.state.lock().unwrap_or_else(PoisonError::into_inner);
-    Ok(state
-        .entries
-        .get(window.label())
-        .map(|entry| entry.notes.clone())
-        .unwrap_or_default())
+    Ok(layers.lock().content(window.label(), Instant::now()))
+}
+
+/// Gives the keyboard to the layer of a note that the user has just made, once. A page cannot
+/// take the keyboard by itself: only Rust knows which note was asked for.
+#[tauri::command]
+pub fn focus_layer(
+    window: WebviewWindow,
+    layers: State<'_, Layers>,
+    id: String,
+) -> Result<(), String> {
+    require_layer(window.label())?;
+    let handle = current_handle(&window);
+    // Check that the layer is in use and take the wish under one lock so a broken or replaced
+    // layer keeps the wish for its replacement; release the lock before `activate` calls the
+    // window.
+    let handle = layers
+        .lock()
+        .take_focus_if_in_use(window.label(), handle, &id, Instant::now());
+    let Some(handle) = handle else {
+        return Ok(());
+    };
+    overlay::activate(handle).map_err(|error| {
+        logs::error("layer.focus", &format!("{}: {error}", window.label()));
+        error.to_string()
+    })
 }
 
 #[tauri::command]
@@ -751,6 +948,9 @@ pub fn layer_failed(
 
 #[cfg(test)]
 mod tests {
+    use fudy_core::{Layout, Note, NoteId, NoteState};
+    use uuid::Uuid;
+
     use super::*;
 
     #[test]
@@ -861,5 +1061,262 @@ mod tests {
         assert!(!is_normal_layer("layer-0-pinned"));
         assert!(!is_layer_label("about"));
         assert!(!is_layer_label("main"));
+    }
+
+    fn screen(primary: bool) -> Screen {
+        Screen {
+            key: if primary { "first" } else { "second" }.to_owned(),
+            origin: (0, 0),
+            size: (1920, 1080),
+            area_position: (0, 0),
+            area_size: (1920, 1040),
+            scale: 1.0,
+            primary,
+        }
+    }
+
+    fn note(id: &str, pinned: bool, x: f64) -> LayerNote {
+        LayerNote {
+            id: id.to_owned(),
+            x,
+            y: 10.0,
+            width: 236.0,
+            height: Height::Auto,
+            color: PaperColor::Cream,
+            pinned,
+            title: String::new(),
+            body: String::new(),
+        }
+    }
+
+    fn opened(notes: Vec<Vec<LayerNote>>) -> (LayersState, Vec<String>) {
+        let mut state = LayersState::default();
+        let screens = vec![screen(true), screen(false)];
+        let labels = state.open(screens, notes, Instant::now()).unwrap();
+        (state, labels)
+    }
+
+    fn ids(content: &LayerContent) -> Vec<&str> {
+        content.notes.iter().map(|note| note.id.as_str()).collect()
+    }
+
+    #[test]
+    fn every_screen_has_a_waiting_pinned_layer_and_a_normal_one_only_with_notes() {
+        // F-NOTE-01/A1
+        let now = Instant::now();
+        let (state, labels) = opened(vec![vec![
+            note("a", true, 1.0),
+            note("b", false, 2.0),
+            note("c", false, 3.0),
+        ]]);
+        assert_eq!(
+            labels,
+            ["layer-0-normal", "layer-0-pinned", "layer-1-pinned"]
+        );
+        assert_eq!(ids(&state.content("layer-0-normal", now)), ["b", "c"]);
+        assert_eq!(ids(&state.content("layer-1-pinned", now)), [""; 0]);
+        let mut positions = state.positions(0);
+        positions.sort_by(|a, b| a.0.total_cmp(&b.0));
+        assert_eq!(positions, [(1.0, 10.0), (2.0, 10.0), (3.0, 10.0)]);
+        assert!(state.positions(1).is_empty());
+    }
+
+    #[test]
+    fn layers_open_only_once() {
+        let (mut state, _) = opened(Vec::new());
+        assert!(
+            state
+                .open(vec![screen(true)], Vec::new(), Instant::now())
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn a_new_note_reloads_its_layer_and_waits_there_for_the_keyboard() {
+        let now = Instant::now();
+        let (mut state, _) = opened(Vec::new());
+        let put = state.put(1, note("a", true, 1.0), true, now);
+        assert_eq!(put, Put::Reload("layer-1-pinned".to_owned()));
+        // A page that loads late, or again, still gets it.
+        for _ in 0..2 {
+            assert_eq!(
+                state.content("layer-1-pinned", now).focus.as_deref(),
+                Some("a")
+            );
+        }
+        assert!(!state.take_focus("layer-0-pinned", "a", now));
+        assert!(!state.take_focus("layer-1-pinned", "b", now));
+        assert!(state.take_focus("layer-1-pinned", "a", now));
+        assert!(!state.take_focus("layer-1-pinned", "a", now));
+        assert_eq!(state.content("layer-1-pinned", now).focus, None);
+    }
+
+    #[test]
+    fn only_the_newest_note_gets_the_keyboard() {
+        let now = Instant::now();
+        let (mut state, _) = opened(Vec::new());
+        state.put(0, note("a", true, 1.0), true, now);
+        state.put(0, note("b", true, 2.0), true, now);
+        assert!(!state.take_focus("layer-0-pinned", "a", now));
+        state.put(1, note("c", true, 3.0), true, now);
+        assert_eq!(state.content("layer-0-pinned", now).focus, None);
+        assert_eq!(
+            state.content("layer-1-pinned", now).focus.as_deref(),
+            Some("c")
+        );
+    }
+
+    #[test]
+    fn a_missing_layer_is_built() {
+        let now = Instant::now();
+        let (mut state, _) = opened(Vec::new());
+        let put = state.put(0, note("a", false, 1.0), false, now);
+        assert_eq!(put, Put::Build("layer-0-normal".to_owned()));
+        assert_eq!(ids(&state.content("layer-0-normal", now)), ["a"]);
+        // A screen that has no layer is the primary one.
+        let put = state.put(7, note("b", true, 1.0), false, now);
+        assert_eq!(put, Put::Reload("layer-0-pinned".to_owned()));
+    }
+
+    #[test]
+    fn a_note_made_before_the_layers_are_open_still_gets_the_keyboard() {
+        let now = Instant::now();
+        let mut state = LayersState::default();
+        let put = state.put(0, note("a", true, 1.0), true, now);
+        assert_eq!(put, Put::Waiting);
+        let notes = vec![vec![note("a", true, 1.0)]];
+        state.open(vec![screen(true)], notes, now).unwrap();
+        assert_eq!(
+            state.content("layer-0-pinned", now).focus.as_deref(),
+            Some("a")
+        );
+    }
+
+    #[test]
+    fn a_keyboard_wish_expires_after_the_limit() {
+        let start = Instant::now();
+        let (mut state, _) = opened(Vec::new());
+        state.put(0, note("a", true, 1.0), true, start);
+
+        let just_before = start + FOCUS_TIMEOUT - Duration::from_millis(1);
+        assert_eq!(
+            state
+                .content("layer-0-pinned", just_before)
+                .focus
+                .as_deref(),
+            Some("a")
+        );
+
+        let just_after = start + FOCUS_TIMEOUT + Duration::from_millis(1);
+        assert_eq!(state.content("layer-0-pinned", just_after).focus, None);
+        assert!(!state.take_focus("layer-0-pinned", "a", just_after));
+        assert!(state.entries["layer-0-pinned"].focus.is_none());
+
+        state.put(0, note("b", true, 2.0), true, start);
+        assert!(state.take_focus("layer-0-pinned", "b", just_before));
+    }
+
+    #[test]
+    fn an_early_keyboard_wish_keeps_its_click_time_and_expires_after_the_limit() {
+        let clicked = Instant::now();
+        let opened_at = clicked + Duration::from_secs(6);
+        let mut state = LayersState::default();
+        assert_eq!(
+            state.put(0, note("a", true, 1.0), true, clicked),
+            Put::Waiting
+        );
+        let notes = vec![vec![note("a", true, 1.0)]];
+        state.open(vec![screen(true)], notes, opened_at).unwrap();
+
+        let just_before = clicked + FOCUS_TIMEOUT - Duration::from_millis(1);
+        assert_eq!(
+            state
+                .content("layer-0-pinned", just_before)
+                .focus
+                .as_deref(),
+            Some("a")
+        );
+
+        let just_after = clicked + FOCUS_TIMEOUT + Duration::from_millis(1);
+        assert_eq!(state.content("layer-0-pinned", just_after).focus, None);
+        assert!(!state.take_focus("layer-0-pinned", "a", just_after));
+        assert!(state.entries["layer-0-pinned"].focus.is_none());
+
+        let mut state = LayersState::default();
+        state.put(0, note("b", true, 1.0), true, clicked);
+        let notes = vec![vec![note("b", true, 1.0)]];
+        state.open(vec![screen(true)], notes, opened_at).unwrap();
+        assert!(state.take_focus("layer-0-pinned", "b", just_before));
+    }
+
+    #[test]
+    fn a_broken_or_replaced_layer_does_not_consume_the_keyboard_wish() {
+        let now = Instant::now();
+        let (mut state, _) = opened(Vec::new());
+        state.put(0, note("a", true, 1.0), true, now);
+
+        let first = WindowHandle::new(std::ptr::without_provenance_mut(1));
+        let second = WindowHandle::new(std::ptr::without_provenance_mut(2));
+        let entry = state.entries.get_mut("layer-0-pinned").unwrap();
+        let gen1 = entry.recovery.start_build(now);
+        entry.handle = Some(first);
+
+        // A replaced window (stale handle) keeps the wish for the current window.
+        assert_eq!(
+            state.take_focus_if_in_use("layer-0-pinned", Some(second), "a", now),
+            None
+        );
+        assert_eq!(
+            state.content("layer-0-pinned", now).focus.as_deref(),
+            Some("a")
+        );
+
+        // A broken (rebuilding) layer keeps the wish for the replacement window.
+        let entry = state.entries.get_mut("layer-0-pinned").unwrap();
+        assert!(entry.recovery.report_broken(gen1, now).is_some());
+        assert_eq!(
+            state.take_focus_if_in_use("layer-0-pinned", Some(first), "a", now),
+            None
+        );
+        assert_eq!(
+            state.content("layer-0-pinned", now).focus.as_deref(),
+            Some("a")
+        );
+
+        // Once rebuilt, the new window consumes the wish.
+        let entry = state.entries.get_mut("layer-0-pinned").unwrap();
+        entry.recovery.start_build(now);
+        entry.handle = Some(second);
+        assert_eq!(
+            state.take_focus_if_in_use("layer-0-pinned", Some(second), "a", now),
+            Some(second)
+        );
+        assert_eq!(state.content("layer-0-pinned", now).focus, None);
+    }
+
+    #[test]
+    fn a_changed_note_is_up_to_date_for_a_rebuilt_layer() {
+        let id = NoteId(Uuid::nil());
+        let (mut state, _) = opened(vec![vec![note(&id.to_string(), true, 1.0)]]);
+        state.note_changed(&PlacedNote {
+            note: Note {
+                id,
+                title: "new title".into(),
+                body: "new body".into(),
+                color: PaperColor::Ivory,
+                state: NoteState::Live,
+                is_private: false,
+                rev: 2,
+                created_at: 0,
+                updated_at: 0,
+                trashed_at: None,
+            },
+            layout: Layout::default(),
+        });
+        let content = state.content("layer-0-pinned", Instant::now());
+        let changed = &content.notes[0];
+        assert_eq!((&*changed.title, &*changed.body), ("new title", "new body"));
+        assert_eq!(changed.color, PaperColor::Ivory);
+        assert_eq!(changed.x, 1.0);
     }
 }

@@ -23,6 +23,8 @@ Dùng **B, hai lớp** cho mỗi màn hình có note:
 - **Lớp ghim:** luôn nằm trên app khác. Note mặc định ở đây.
 - **Lớp thường:** chứa note bỏ ghim, bị app khác che. Bấm một note thì cả nhóm bỏ ghim cùng nổi lên, nhưng vẫn nằm dưới note ghim.
 
+Bổ sung 2027-01-02, chủ dự án đồng ý: lớp ghim được tạo sẵn trên mọi màn hình, kể cả khi chưa có note, để note mới gõ được trong 200 ms; đổi lại tốn thêm RAM cho mỗi màn hình.
+
 ## Đánh đổi
 
 - Được: mở nhanh, RAM gần như không tăng theo số note.

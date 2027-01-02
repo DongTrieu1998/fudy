@@ -1,5 +1,5 @@
 //! The note commands of the webview: one per operation, so that a window can be granted exactly
-//! what it needs. No capability grants them yet.
+//! what it needs. Note layers may only edit.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError, TryLockError};
@@ -12,13 +12,14 @@ use fudy_core::{
 };
 use fudy_store::{Store, StoreError};
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, Runtime, State};
+use tauri::{AppHandle, Emitter, Manager, Runtime, State};
 use uuid::Uuid;
 
 use crate::data::SystemEnvironment;
+use crate::layers::Layers;
 use crate::logs;
 
-type Notes = Core<Store, SystemEnvironment>;
+pub type Notes = Core<Store, SystemEnvironment>;
 
 /// How often `close` looks again.
 const CLOSE_PAUSE: Duration = Duration::from_millis(5);
@@ -94,6 +95,18 @@ impl Database {
         }
     }
 
+    /// Like [`Self::run`], for work that starts in Rust: nobody waits for an answer.
+    pub fn spawn(&self, work: impl FnOnce(&mut Notes, SessionId) + Send + 'static) {
+        let core = Arc::clone(&self.core);
+        let session = self.session.clone();
+        tauri::async_runtime::spawn_blocking(move || {
+            // Nothing is left to do once the database is closed: the app is ending.
+            if let Some(core) = core.lock().unwrap_or_else(PoisonError::into_inner).as_mut() {
+                work(core, session);
+            }
+        });
+    }
+
     async fn write<R: Runtime>(
         &self,
         app: AppHandle<R>,
@@ -155,7 +168,7 @@ fn refused(error: CommandError<StoreError>) -> CommandFailure {
 }
 
 /// Whatever comes from the webview is the user's doing.
-fn execute(
+pub fn execute(
     core: &mut Notes,
     session_id: SessionId,
     command: Command,
@@ -174,7 +187,14 @@ fn event_name(event: &Event) -> String {
     event.name().replace('.', ":")
 }
 
-fn announce<R: Runtime>(app: &AppHandle<R>, event: &Event) {
+/// Tells the windows what changed. Runs under the database lock, so no window is called.
+pub fn announce<R: Runtime>(app: &AppHandle<R>, event: &Event) {
+    // The layers keep a copy of their notes, which a rebuilt page loads. Tests have none.
+    if let Event::NoteChanged(placed) = event
+        && let Some(layers) = app.try_state::<Layers>()
+    {
+        layers.note_changed(placed);
+    }
     let name = event_name(event);
     let sent = match event {
         Event::NoteChanged(placed) => app.emit(&name, placed),
